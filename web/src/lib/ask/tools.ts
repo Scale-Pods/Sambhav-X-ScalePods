@@ -5,6 +5,8 @@ import { stockFit } from "../stockfit";
 import { trailDetail, trailList } from "../tallytrail";
 import { appRef, findSheetRows, sheetRef, type ToolCtx } from "./refs";
 import { plateSheetLink } from "../highlightLinks";
+import { getForecastingSnapshot, type CompanyFilter, type TargetMode } from "../forecasting";
+import { getConnectorsStatus } from "../connectors";
 
 // The only things the Ask box may do: fixed, read-only lookups. The AI picks one and fills in its few parameters; it never writes SQL.
 // Every lookup runs as the signed-in person (the database's row rules still apply) and returns a small, trimmed set of rows.
@@ -103,7 +105,9 @@ const PAGES: AppPage[] = [
   { path: "/tally/invoices", title: "Invoices and paperwork", what: "Tally sales invoices with PO, certificates, vehicle, e-invoice", who: "admin" },
   { path: "/sheets", title: "Sheet view", what: "the Google Sheets copies, tab by tab", who: "admin" },
   { path: "/review", title: "Needs review", what: "things the sheets could not settle", who: "admin" },
-  { path: "/digital-brain", title: "Digital Brain", what: "the full question workspace with history, files and saved questions", who: "all" },
+  { path: "/digital-brain", title: "Digital Brain", what: "the full question workspace with history, files, voice, skills and saved questions", who: "all" },
+  { path: "/forecasting", title: "Forecasting & 12 Parameters", what: "RYG stock cover, PO timing, 3-layer sales forecast, conservative/aggressive targets, Dream 11, GP leaderboard, scorecards, and alert triggers", who: "all" },
+  { path: "/connectors", title: "Connectors", what: "live status of Tally, Gmail, Google Sheets, Stock Ledger, Voice and Notification connectors", who: "all" },
 ];
 
 export const TOOLS: Tool[] = [
@@ -561,6 +565,120 @@ export const TOOLS: Tool[] = [
       return out;
     },
   },
+  {
+    name: "forecast_stock_cover",
+    who: "all",
+    description: "Answer questions about INR value of stock, 1.5% monthly carrying interest, Red/Yellow/Green/Excess stock levels, months of cover, PO timing based on lead time and days of stock, or dead stock (>6 months / >1 year). Use for 'INR value of my stock', 'red stock', 'dead stock', 'PO timing', or 'months of cover'.",
+    schema: {
+      type: "object",
+      properties: {
+        grade: { ...P, description: "optional grade filter, e.g. SA 516 Gr 70" },
+        thickness_mm: N,
+        zone: { type: "string", enum: ["all", "red", "yellow", "green", "excess"], description: "optional RYG zone filter" },
+      },
+    },
+    async run(i, ctx) {
+      const snap = await getForecastingSnapshot({
+        grade: str(i.grade, 40) || null,
+        thicknessMm: numv(i.thickness_mm),
+      });
+      const z = str(i.zone, 10);
+      const cells = z && z !== "all" ? snap.stockCells.filter((c) => c.zone === z) : snap.stockCells;
+      return {
+        summary: snap.stockSummary,
+        cells: cells.slice(0, 20).map((c) => ({
+          grade: c.grade,
+          thickness_mm: c.thicknessMm,
+          stock_kg: c.stockKg,
+          plates: c.plates,
+          stock_value_inr: c.stockValueInr,
+          monthly_interest_1_5pct_inr: c.monthlyInterestInr,
+          months_of_cover: c.monthsOfCover,
+          days_of_stock: c.daysOfStock,
+          lead_time_days: c.leadTimeDays,
+          zone: c.zone,
+          po_action: c.poAction,
+          recommended_order_kg: c.recommendedOrderKg,
+          refs: [appRef(ctx, "Forecasting stock grid", "/forecasting#stock-grid")],
+        })),
+        refs: [appRef(ctx, "Forecasting & 12 Parameters", "/forecasting")],
+      };
+    },
+  },
+  {
+    name: "forecast_sales_targets",
+    who: "admin",
+    description: "Next quarter 3-layer sales forecast (Confirmed + Likely + Expected Repeat), Conservative vs Aggressive targets per company (SPF/SAI) and salesperson, 5-year same-quarter comparison, and new customer / debtor days targets.",
+    schema: {
+      type: "object",
+      properties: {
+        fy_quarter: { ...P, description: "e.g. FY26-27 Q4 or FY27-28 Q1" },
+        company: { type: "string", enum: ["BOTH", "SPF", "SAI"] },
+        salesperson: P,
+        target_mode: { type: "string", enum: ["conservative", "aggressive"] },
+      },
+    },
+    async run(i, ctx) {
+      const snap = await getForecastingSnapshot({
+        fyQuarter: str(i.fy_quarter, 20) || undefined,
+        company: (str(i.company, 10).toUpperCase() as CompanyFilter) || "BOTH",
+        salesperson: str(i.salesperson, 30) || null,
+        targetMode: (str(i.target_mode, 20) as TargetMode) || "conservative",
+      });
+      return {
+        quarter: snap.quarterBounds,
+        past_sales_and_gp: snap.pastSales,
+        next_quarter_forecast: snap.nextQuarterForecast,
+        targets_by_person: snap.targets,
+        refs: [appRef(ctx, "Sales Forecast & Targets", "/forecasting#targets")],
+      };
+    },
+  },
+  {
+    name: "forecast_business_intel",
+    who: "admin",
+    description: "Top 20 customers by Gross Profit, future rising customers, Dream 11 (4 Grow / 4 Win back / 3 Crack), enquiry-to-order funnel, receivables ageing & slowing payers, GP leaderboard, suppliers, delivery health, and Team/Partner/Ops scorecards.",
+    schema: {
+      type: "object",
+      properties: {
+        company: { type: "string", enum: ["BOTH", "SPF", "SAI"] },
+        salesperson: P,
+        focus: { type: "string", enum: ["all", "customers", "dream11", "funnel", "receivables", "scorecards", "suppliers"] },
+      },
+    },
+    async run(i, ctx) {
+      const snap = await getForecastingSnapshot({
+        company: (str(i.company, 10).toUpperCase() as CompanyFilter) || "BOTH",
+        salesperson: str(i.salesperson, 30) || null,
+      });
+      const f = str(i.focus, 20) || "all";
+      return {
+        ...(f === "all" || f === "customers" ? { top_customers_by_gp: snap.topCustomers.slice(0, 10), future_top_customers: snap.futureTopCustomers, gp_leaderboard: snap.gpLeaderboard } : {}),
+        ...(f === "all" || f === "dream11" ? { dream_11: snap.dream11 } : {}),
+        ...(f === "all" || f === "funnel" ? { funnel: snap.funnel, delivery_health: snap.deliveryHealth } : {}),
+        ...(f === "all" || f === "receivables" ? { receivables: snap.receivables } : {}),
+        ...(f === "all" || f === "scorecards" ? { scorecards: snap.scorecards } : {}),
+        ...(f === "all" || f === "suppliers" ? { suppliers: snap.suppliers } : {}),
+        refs: [appRef(ctx, "Business Intelligence & Scorecards", "/forecasting")],
+      };
+    },
+  },
+  {
+    name: "connectors_and_alerts",
+    who: "all",
+    description: "Check live connector statuses (Tally, Gmail, Google Sheets, Stock Ledger, Voice, Notifications) and active Red/Yellow alert triggers & prompt templates.",
+    schema: { type: "object", properties: {} },
+    async run(_i, ctx) {
+      const [connectors, snap] = await Promise.all([getConnectorsStatus(), getForecastingSnapshot()]);
+      return {
+        connectors,
+        active_alerts: snap.activeAlerts,
+        alert_rules: snap.alertRules.map((r) => ({ code: r.code, title: r.title, category: r.category, channels: r.channels, enabled: r.enabled })),
+        readiness: snap.readiness,
+        refs: [appRef(ctx, "Connectors", "/connectors"), appRef(ctx, "Alerts & Triggers", "/forecasting#alerts")],
+      };
+    },
+  },
 ];
 
 export const SCOPES = ["all", "stock", "orders", "money", "mail", "tally", "documents", "sheets"] as const;
@@ -573,6 +691,7 @@ const SCOPE_OF: Record<string, Scope> = {
   receivables: "money", payables: "money", invoices_search: "money", payments_search: "money",
   leads_mail_quotes: "mail", tally_voucher: "tally", tally_party: "tally", invoice_trail: "tally", paperwork_gaps: "tally",
   documents_search: "documents", drafts_search: "documents", count_status: "documents", sheet_search: "sheets", go_to: "all",
+  forecast_stock_cover: "stock", forecast_sales_targets: "money", forecast_business_intel: "all", connectors_and_alerts: "all",
 };
 
 /** Which lookups a role may use, within the chosen "Look in". The database's own row rules apply on top, so a mistake here still cannot open more than the person may read. */

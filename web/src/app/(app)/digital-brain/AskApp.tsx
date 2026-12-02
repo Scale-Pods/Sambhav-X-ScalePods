@@ -3,9 +3,11 @@
 /* eslint-disable @next/next/no-img-element -- the attached picture is shown from the bytes in the page (a data address), which next/image cannot take */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, BookmarkPlus, Check, ChevronDown, Copy, Download, ExternalLink, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, Loader2, Menu, MessageSquarePlus, Paperclip, Pencil, Pin, PinOff, ChevronRight, RefreshCw, Search, SendHorizonal, Square, ThumbsDown, ThumbsUp, Trash2, UploadCloud, X } from "lucide-react";
+import Link from "next/link";
+import { Bookmark, BookmarkPlus, Check, ChevronDown, Copy, Download, ExternalLink, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, Loader2, Menu, MessageSquarePlus, Mic, MicOff, Paperclip, Pencil, Pin, PinOff, Plug, ChevronRight, RefreshCw, Search, SendHorizonal, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, TrendingUp, UploadCloud, Volume2, VolumeX, X } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { ModelPrices } from "@/components/ModelPrices";
+import { BRAIN_SKILLS } from "@/lib/ask/skills";
 import { Markdown, type RefLink } from "./Markdown";
 
 type ModelKey = string; // a model's API id (lib/ask/models.ts)
@@ -197,6 +199,57 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
   const abort = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+
+  // Voice input (Web Speech API STT) & Voice output (TTS) + Skills drawer
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [showSkills, setShowSkills] = useState(false);
+  const recogRef = useRef<{ stop: () => void } | null>(null);
+
+  function toggleVoiceInput() {
+    if (listening) {
+      recogRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const w = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+    const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!SR) {
+      setFileNote("Voice dictation is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+    const rec = new SR();
+    rec.lang = "en-IN";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (ev: any) => {
+      const transcript = Array.from(ev.results).map((r: any) => r[0]?.transcript ?? "").join(" ").trim();
+      if (transcript) setText(transcript.slice(0, 600));
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recogRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
+
+  function toggleSpeak(m: Msg) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (speakingId === m.id) {
+      window.speechSynthesis.cancel();
+      setSpeakingId(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const plain = m.content.replace(/\[r\d+\]/gi, "").replace(/[#*`|_-]+/g, " ").trim();
+    const utter = new SpeechSynthesisUtterance(plain.slice(0, 1500));
+    utter.lang = "en-IN";
+    utter.rate = 1.02;
+    utter.onend = () => setSpeakingId(null);
+    utter.onerror = () => setSpeakingId(null);
+    setSpeakingId(m.id);
+    window.speechSynthesis.speak(utter);
+  }
 
   const loadChats = useCallback(async () => {
     try { const r = await fetch("/api/ask/chats", { cache: "no-store" }); if (r.ok) setChats(((await r.json()) as Chat[]).filter((c) => !stockMode || c.scope === "stock")); } catch { /* the list stays as it was */ }
@@ -676,6 +729,7 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
                       )}
                     </span>
                     {m === lastAssistant && !busy && !(messages.findLast((x) => x.role === "user")?.meta?.files?.length && files.length === 0) && <button type="button" onClick={() => void send("", true)} className="rounded p-1.5 hover:bg-surface hover:text-ink" aria-label="Answer again"><RefreshCw className="h-4 w-4" /></button>}
+                    <button type="button" onClick={() => toggleSpeak(m)} className={"rounded p-1.5 hover:bg-surface hover:text-ink " + (speakingId === m.id ? "text-brand" : "")} aria-label={speakingId === m.id ? "Stop speaking" : "Listen to answer"} title={speakingId === m.id ? "Stop speaking" : "Listen (Voice)"}>{speakingId === m.id ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}</button>
                   </div>
                 )}
                 {m === lastAssistant && !busy && m.meta?.follow_ups && m.meta.follow_ups.length > 0 && (
@@ -688,6 +742,27 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
         </div>
 
         <div className="border-t border-line px-4 py-2.5 sm:px-6 2xl:px-10 2xl:py-3">
+          {showSkills && (
+            <div className="mx-auto mb-2 max-w-4xl rounded-xl border border-line bg-surface/60 p-2.5">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="flex items-center gap-1.5 text-[0.76rem] font-semibold uppercase tracking-wider text-muted"><Sparkles className="h-3.5 w-3.5 text-brand" />Digital Brain Skills & Workflows</p>
+                <div className="flex items-center gap-2 text-[0.76rem]">
+                  <Link href="/forecasting" className="inline-flex items-center gap-1 text-brand hover:underline"><TrendingUp className="h-3.5 w-3.5" />Forecasting</Link>
+                  <Link href="/connectors" className="inline-flex items-center gap-1 text-brand hover:underline"><Plug className="h-3.5 w-3.5" />Connectors</Link>
+                  <button type="button" onClick={() => setShowSkills(false)} className="rounded p-0.5 text-muted hover:text-ink" aria-label="Close skills"><X className="h-3.5 w-3.5" /></button>
+                </div>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+                {BRAIN_SKILLS.map((sk) => (
+                  <button key={sk.id} type="button" disabled={busy} onClick={() => { setShowSkills(false); void send(sk.prompt); }}
+                    className="rounded-lg border border-line bg-card px-2.5 py-2 text-left hover:border-brand disabled:opacity-50" title={sk.summary}>
+                    <span className="block text-[0.68rem] font-semibold uppercase tracking-wider text-brand">{sk.category}</span>
+                    <span className="block truncate text-[0.82rem] font-semibold text-ink">{sk.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <form onSubmit={(e) => { e.preventDefault(); void send(text); }} className="mx-auto max-w-4xl rounded-xl border border-line bg-field p-1.5 focus-within:border-brand 2xl:p-2">
             <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={600} disabled={busy}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(text); } }}
@@ -705,6 +780,12 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
             {reading && <p className="flex items-center gap-1.5 px-1 pb-1 text-[0.78rem] text-muted"><Loader2 className="h-3 w-3 animate-spin" />Reading the files…</p>}
             {fileNote && <p className="px-1 pb-1 text-[0.78rem] text-bad">{fileNote}</p>}
             <div className="mt-1 flex flex-wrap items-center gap-2 px-1">
+              <button type="button" onClick={toggleVoiceInput} disabled={busy} className={"inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[0.82rem] disabled:opacity-50 " + (listening ? "border-bad bg-bad-soft text-bad" : "border-line bg-card text-muted hover:text-ink")} title={listening ? "Stop voice dictation" : "Ask by voice (microphone)"}>
+                {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}<span className="sr-only sm:not-sr-only">{listening ? "Listening" : "Voice"}</span>
+              </button>
+              <button type="button" onClick={() => setShowSkills((v) => !v)} disabled={busy} className={"inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[0.82rem] disabled:opacity-50 " + (showSkills ? "border-brand bg-brand-soft text-brand" : "border-line bg-card text-muted hover:text-ink")} title="Run a Digital Brain Skill or open Forecasting / Connectors">
+                <Sparkles className="h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">Skills</span>
+              </button>
               {canAttach && <>
                 <input ref={picker} type="file" accept={ACCEPT} multiple className="hidden" onChange={(e) => void attach(e.target.files)} aria-label="Attach files" />
                 <button type="button" onClick={() => picker.current?.click()} disabled={busy} className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[0.82rem] text-muted hover:text-ink disabled:opacity-50" title={`Attach files, or drop them anywhere on this page, or paste a screenshot. ${FORMATS[0].toUpperCase() + FORMATS.slice(1)}; up to ${MAX_FILES} files, ${MAX_BYTES / 1_000_000} MB in all. Read for this chat only, not stored.`}><Paperclip className="h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">Attach</span></button>

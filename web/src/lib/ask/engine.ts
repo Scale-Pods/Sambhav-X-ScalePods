@@ -50,6 +50,7 @@ const STATUS: Record<string, string> = {
   order_detail: "Reading the order", dispatch_search: "Checking dispatches", receivables: "Checking what customers owe", payables: "Checking what we owe", invoices_search: "Looking at invoices",
   payments_search: "Looking at payments", leads_mail_quotes: "Looking at mail and leads", invoice_trail: "Tracing the invoice paperwork", tally_voucher: "Looking in Tally",
   tally_party: "Looking the party up in Tally", documents_search: "Looking at documents", drafts_search: "Looking at drafts", count_status: "Checking the stock counts", sheet_search: "Searching the sheets", go_to: "Finding the page", paperwork_gaps: "Checking invoice paperwork",
+  forecast_stock_cover: "Analysing stock INR value & RYG cover", forecast_sales_targets: "Calculating 3-layer forecast & targets", forecast_business_intel: "Building Dream 11, GP & scorecards", connectors_and_alerts: "Checking connectors & active alerts",
 };
 
 /** The person's own standing instructions for the project this chat belongs to: their preferences for focus and style. They never widen what may be looked up and never override the rules above. */

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { ClipboardCheck, Factory, FileSpreadsheet, FileText, Home, Layers, ListChecks, PackageSearch, Search, ShieldAlert, Sparkles, Table2 } from "lucide-react";
+import { ClipboardCheck, Factory, FileSpreadsheet, FileText, Home, Layers, ListChecks, PackageSearch, Plug, Search, ShieldAlert, Sparkles, Table2, TrendingUp } from "lucide-react";
 import { Logo } from "./Logo";
 import { BusinessNav } from "./BusinessNav";
 import { NavLink } from "./NavLink";
@@ -27,6 +27,8 @@ export function Shell({ children }: { children: ReactNode }) {
               <p className={group}>Stock</p>
               <NavLink href="/"><Home className={icon} />Overview</NavLink>
               <NavLink href="/digital-brain"><Sparkles className={icon} />Digital Brain</NavLink>
+              <NavLink href="/forecasting"><TrendingUp className={icon} />Forecasting</NavLink>
+              <NavLink href="/connectors"><Plug className={icon} />Connectors</NavLink>
               <NavLink href="/summary"><Table2 className={icon} />Summary</NavLink>
               <NavLink href="/plates"><Layers className={icon} />Plates</NavLink>
               <NavLink href="/stock-check"><PackageSearch className={icon} />Stock check</NavLink>
