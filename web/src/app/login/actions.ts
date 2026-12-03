@@ -17,6 +17,6 @@ export async function signIn(_prev: LoginState, form: FormData): Promise<LoginSt
 
 export async function signOut() {
   const supabase = await supabaseServer();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" }); // this browser only: the default ends every session of the account, on every device
   redirect("/login");
 }
