@@ -608,7 +608,7 @@ export const TOOLS: Tool[] = [
   {
     name: "forecast_sales_targets",
     who: "admin",
-    description: "Next quarter 3-layer sales forecast (Confirmed + Likely + Expected Repeat), Conservative vs Aggressive targets per company (SPF/SAI) and salesperson, 5-year same-quarter comparison, and new customer / debtor days targets.",
+    description: "Next quarter sales forecast (confirmed open order lines + likely from quotations + usual repeat buying), conservative vs aggressive targets per company (SPF/SAI) and salesperson, and the same quarter in earlier years. A null figure means the records cannot give it: say so, with the reason given (likelyWhy), and never estimate it.",
     schema: {
       type: "object",
       properties: {
@@ -637,7 +637,7 @@ export const TOOLS: Tool[] = [
   {
     name: "forecast_business_intel",
     who: "admin",
-    description: "Top 20 customers by Gross Profit, future rising customers, Dream 11 (4 Grow / 4 Win back / 3 Crack), enquiry-to-order funnel, receivables ageing & slowing payers, GP leaderboard, suppliers, delivery health, and Team/Partner/Ops scorecards.",
+    description: "Top 20 customers by SALES (gross profit per customer, grade or salesperson is not available: say so if asked), rising enquirers, Dream 11 (4 grow / 4 win back / 3 crack), enquiry / quotation / order counts, receivables ageing, sales leaderboard, suppliers, open orders against delivery dates, and scorecards.",
     schema: {
       type: "object",
       properties: {
@@ -653,7 +653,7 @@ export const TOOLS: Tool[] = [
       });
       const f = str(i.focus, 20) || "all";
       return {
-        ...(f === "all" || f === "customers" ? { top_customers_by_gp: snap.topCustomers.slice(0, 10), future_top_customers: snap.futureTopCustomers, gp_leaderboard: snap.gpLeaderboard } : {}),
+        ...(f === "all" || f === "customers" ? { top_customers_by_gp: snap.topCustomers.slice(0, 10), future_top_customers: snap.futureTopCustomers, sales_leaderboard: snap.leaderboard } : {}),
         ...(f === "all" || f === "dream11" ? { dream_11: snap.dream11 } : {}),
         ...(f === "all" || f === "funnel" ? { funnel: snap.funnel, delivery_health: snap.deliveryHealth } : {}),
         ...(f === "all" || f === "receivables" ? { receivables: snap.receivables } : {}),

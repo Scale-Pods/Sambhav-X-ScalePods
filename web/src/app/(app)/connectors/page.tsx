@@ -1,18 +1,19 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { CheckCircle2, Clock, AlertTriangle, Plug, ArrowRight } from "lucide-react";
-import { Card, Badge, PageHeader } from "@/components/ui";
+import { Card, Badge, PageHeader, Skeleton } from "@/components/ui";
 import { getConnectorsStatus } from "@/lib/connectors";
+import { canSeeBusiness, currentStaff } from "@/lib/auth";
 
 export const metadata = { title: "Connectors · Sambhav Stock" };
 
-export default async function ConnectorsPage() {
-  const connectors = await getConnectorsStatus();
-
+export default function ConnectorsPage() {
   return (
     <>
       <PageHeader
         title="Connected Data & Connectors"
-        hint="Live health of Tally, Gmail, Google Sheets, Stock Ledger, Voice AI, and Notification triggers powering the Digital Brain and Forecasting."
+        hint="Where the app's data comes from, and when each source was last updated."
         actions={
           <div className="flex gap-2">
             <Link href="/forecasting" className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3.5 py-2 text-[0.88rem] font-medium hover:border-brand">
@@ -25,6 +26,19 @@ export default async function ConnectorsPage() {
         }
       />
 
+      <Suspense fallback={<Card><Skeleton rows={6} /></Card>}>
+        <Sources />
+      </Suspense>
+    </>
+  );
+}
+
+async function Sources() {
+  await connection();
+  const me = await currentStaff().catch(() => null);
+  if (!canSeeBusiness(me?.role)) return <Card className="p-6 text-muted">Your login may not see this.</Card>;
+  const connectors = await getConnectorsStatus();
+  return (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {connectors.map((c) => {
           const tone = c.status === "connected" ? "ok" : c.status === "warning" ? "warning" : "neutral";
@@ -61,6 +75,5 @@ export default async function ConnectorsPage() {
           );
         })}
       </div>
-    </>
   );
 }

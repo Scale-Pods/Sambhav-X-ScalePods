@@ -226,7 +226,10 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
       const transcript = Array.from(ev.results).map((r: any) => r[0]?.transcript ?? "").join(" ").trim();
       if (transcript) setText(transcript.slice(0, 600));
     };
-    rec.onerror = () => setListening(false);
+    rec.onerror = (ev: any) => {
+      setListening(false);
+      if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") setFileNote("The microphone is blocked. Allow it for this site in the browser, then try again.");
+    };
     rec.onend = () => setListening(false);
     recogRef.current = rec;
     setListening(true);

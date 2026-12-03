@@ -37,10 +37,10 @@ export const BRAIN_SKILLS: BrainSkill[] = [
   },
   {
     id: "gp-leaderboard",
-    name: "Gross Profit Leaderboard",
+    name: "Sales Leaderboard",
     category: "Finance",
-    summary: "Top 20 customers, grades, and salespersons ranked by Gross Profit (excl. GST).",
-    prompt: "Show the top customers and grades ranked by Gross Profit (basic sales minus basic purchase, excluding GST), not just sales value.",
+    summary: "Top customers, grades and salespersons by sales and weight.",
+    prompt: "Show the top customers by sales, the grades that sold most by weight, and what the company gross profit was last quarter.",
   },
   {
     id: "overdue-debtors",
