@@ -120,7 +120,7 @@ export function MovesPanel({ sessionId, book, moves, canLog }: { sessionId: stri
         {moves.length === 0 ? (
           <p className="px-5 py-12 text-center text-[0.95rem] text-muted">Nothing logged yet.</p>
         ) : (
-          <ul className="max-h-[36rem] divide-y divide-line overflow-auto">
+          <ul className="max-h-[36rem] divide-y divide-line overflow-y-auto">
             {moves.map((m) => (
               <li key={m.id} className="flex items-center gap-3 px-5 py-3">
                 <span className={"grid h-8 w-8 shrink-0 place-items-center rounded-md " + (m.direction === "out" ? "bg-accent-soft text-accent" : "bg-brand-soft text-brand")}>

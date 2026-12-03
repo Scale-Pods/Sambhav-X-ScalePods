@@ -86,7 +86,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
       </div>
       <Card>
         {rows.length === 0 ? <p className="px-5 py-8 text-center text-muted">No invoices match.</p> : (
-          <div className="overflow-x-auto">
+          <div>
             <table className="w-full">
               <thead className="border-b border-line bg-surface/60"><tr>
                 <Th>Invoice</Th><Th>Date</Th><Th>Customer</Th><Th right>Amount</Th>

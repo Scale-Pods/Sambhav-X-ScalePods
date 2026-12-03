@@ -50,3 +50,5 @@ Sambav Weekly Meet.md
 tools/tally (2).zip
 tools/tally/commads.txt
 docs/app/
+# the bank forms the app fills in (HDFC RTGS / NEFT) are part of the app
+!web/assets/*.pdf

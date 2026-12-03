@@ -28,7 +28,7 @@ export function InboxShell({ toolbar, items, admin, list, reader, reading }: { t
       </div>
 
       <div className="grid gap-4 xl:[grid-template-columns:var(--rail)_minmax(0,27rem)_minmax(0,1fr)]" style={{ "--rail": closed ? "3rem" : "12.5rem" } as CSSProperties}>
-        <nav aria-label="Mail labels" className={"flex gap-1 overflow-x-auto xl:flex-col xl:gap-1 xl:overflow-visible " + (reading ? "hidden xl:flex" : "")}>
+        <nav aria-label="Mail labels" className={"flex flex-wrap gap-1 xl:flex-col xl:flex-nowrap xl:gap-1 " + (reading ? "hidden xl:flex" : "")}>
           {admin && (
             <a href="/api/mail/google/connect" title="Add mailbox"
               className={"mb-1 hidden items-center rounded-2xl bg-brand-soft text-[0.9rem] font-semibold text-brand hover:bg-brand hover:text-white xl:flex " + (closed ? "h-10 w-10 justify-center" : "gap-3 px-3.5 py-3")}>

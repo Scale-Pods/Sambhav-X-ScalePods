@@ -72,8 +72,8 @@ async function Body({ params }: { params: P }) {
       </Card>
 
       <Card title="Lines">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[48rem]">
+        <div>
+          <table className="w-full">
             <thead><tr className="border-b border-line">
               <Th>#</Th><Th>Grade</Th><Th>Size mm</Th>{!sells && <Th>HSN · heat · plate</Th>}<Th right>Qty</Th><Th right>Weight kg</Th><Th right>Rate</Th><Th right>Amount</Th>
             </tr></thead>

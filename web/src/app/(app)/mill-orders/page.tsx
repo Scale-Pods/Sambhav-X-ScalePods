@@ -48,7 +48,7 @@ async function Body() {
               <p className="font-display font-bold">
                 PO {po} <span className="font-sans text-sm font-normal text-muted">· SO {ls[0].so_no ?? "-"} · {ls[0].grade_raw ?? "-"} · PO dated {ls[0].po_date_text ?? "-"} · SO dated {ls[0].so_date_text ?? "-"}</span>
               </p>
-              <div className="mt-2 overflow-x-auto">
+              <div className="mt-2">
                 <table className="w-full">
                   <thead className="border-b border-line">
                     <tr><Th>Size</Th><Th right>Ordered (kg)</Th><Th right>Received (kg)</Th><Th right>Pending (kg)</Th><th className={th}></th></tr>
@@ -75,7 +75,7 @@ async function Body() {
       </Card>
 
       <Card title="Vehicle weights (Corten tab, June 2025)">
-        <div className="overflow-x-auto">
+        <div>
           <table className="w-full">
             <thead className="border-b border-line bg-surface/60">
               <tr><Th>Date</Th><Th>Vehicle</Th><Th right>Weight (kg)</Th><Th>Photo</Th></tr>

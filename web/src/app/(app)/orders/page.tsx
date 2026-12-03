@@ -49,7 +49,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         <div className="xl:col-span-3"><OrdersByMonthChart points={o.monthly} /></div>
         <div className="xl:col-span-2">
           <Card title="Open orders, oldest delivery date first">
-            <div className="overflow-x-auto">
+            <div>
               <table className="w-full">
                 <thead className="border-b border-line bg-surface/60"><tr><Th>Order</Th><Th>Customer</Th><Th>Due</Th><Th right>Lines</Th></tr></thead>
                 <tbody className="divide-y divide-line">

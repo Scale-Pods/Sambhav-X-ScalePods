@@ -2,11 +2,12 @@ import "server-only";
 import { q, qTx } from "./db";
 import { parseFilter, todayIST, type Filter } from "./filters";
 import { W, list, type Page } from "./payments";
+import { readColState, type ColState } from "./colstate";
 
 // Orders and dispatch, read from the typed views over the synced Google Sheets (migrations 21-23).
 
 export type Company = "SPF" | "SAI" | null;
-export type OrderParams = { company: Company; f: Filter; q: string; page: number; show: string; plot: string; all?: boolean };
+export type OrderParams = { company: Company; f: Filter; q: string; page: number; show: string; plot: string; all?: boolean; cf?: ColState; valuesFor?: string };
 
 export function readOrderParams(sp: Record<string, string | string[] | undefined>): OrderParams {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -18,6 +19,7 @@ export function readOrderParams(sp: Record<string, string | string[] | undefined
     page: Math.max(1, Number(one(sp.page)) || 1),
     show: one(sp.show) ?? "all",
     plot: one(sp.plot) === "753" || one(sp.plot) === "D15" ? (one(sp.plot) as string) : "all",
+    cf: readColState(sp),
   };
 }
 

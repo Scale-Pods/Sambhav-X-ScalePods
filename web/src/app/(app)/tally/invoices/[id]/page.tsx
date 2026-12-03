@@ -50,8 +50,8 @@ async function Body({ params }: { params: P }) {
       </Card>
 
       <Card title="Lines">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[44rem]">
+        <div>
+          <table className="w-full">
             <thead><tr className="border-b border-line"><Th>#</Th><Th>Item</Th><Th>Heat no.</Th><Th right>Quantity</Th><Th right>Rate</Th><Th right>Amount</Th></tr></thead>
             <tbody className="divide-y divide-line">
               {t.items.map((i) => (

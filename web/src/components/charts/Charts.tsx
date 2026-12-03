@@ -173,8 +173,8 @@ export function Heatmap({ grades, thicknesses, cells, unit, hrefs }: {
       table={<SimpleTable head={["Grade", "Thickness (mm)", `Stock (${uname(unit)})`]} rows={Object.entries(cells).map(([k, v]) => { const [g, th] = k.split("|"); return [g, th, full(scale(v, unit), unit === "t" ? 1 : 0)]; })} />}
     >
       {grades.length === 0 ? <Empty /> : (
-        <div className="overflow-x-auto px-2 pb-1">
-          <table className="no-grid border-separate" style={{ borderSpacing: 2 }}>
+        <div className="px-2 pb-1">
+          <table className="no-grid w-full border-separate" style={{ borderSpacing: 2 }}>
             <thead>
               <tr><th className="sticky left-0 z-10 bg-card" />{thicknesses.map((x) => <th key={x} className="num px-1 pb-1 text-center text-[0.7rem] font-medium text-muted">{x}</th>)}</tr>
             </thead>
@@ -184,11 +184,11 @@ export function Heatmap({ grades, thicknesses, cells, unit, hrefs }: {
                   <th className="sticky left-0 z-10 bg-card pr-3 text-left text-[0.8rem] font-medium text-ink"><Link href={hrefs[g] ?? "/plates"} className="hover:text-brand hover:underline">{g}</Link></th>
                   {thicknesses.map((x) => {
                     const v = cells[`${g}|${x}`];
-                    if (!v) return <td key={x} className="h-8 min-w-[2.4rem] rounded-[3px] bg-surface" />;
+                    if (!v) return <td key={x} className="h-8 rounded-[3px] bg-surface sm:min-w-[2.4rem]" />;
                     const i = Math.min(4, Math.floor((v / max) * 5));
                     return (
                       <td key={x} tabIndex={0} title={`${g}, ${x} mm: ${full(scale(v, unit), unit === "t" ? 1 : 0)} ${uname(unit)}`}
-                        className="num h-8 min-w-[2.4rem] rounded-[3px] px-1 text-center text-[0.7rem] font-semibold outline-offset-1 hover:outline hover:outline-2 hover:outline-brand focus-visible:outline-2"
+                        className="num h-8 rounded-[3px] px-0.5 text-center text-[0.7rem] max-sm:text-[0px] sm:min-w-[2.4rem] sm:px-1 font-semibold outline-offset-1 hover:outline hover:outline-2 hover:outline-brand focus-visible:outline-2"
                         style={{ background: step(v), color: ink(i) }}>
                         {compact(scale(v, unit))}
                       </td>

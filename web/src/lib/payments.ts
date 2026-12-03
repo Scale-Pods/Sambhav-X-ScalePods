@@ -1,12 +1,14 @@
 import "server-only";
 import { q, qTx } from "./db";
 import { parseFilter, todayIST, type Filter } from "./filters";
+import { readColState, type ColState, type ColValue } from "./colstate";
+import { applyColFilters, columnValues, sortOrder } from "./colfilter";
 
 // Invoices and payments, read from the typed views over the synced Google Sheets (see migration 19).
 // Sales invoices count each invoice number once: the forms were sometimes submitted twice (entry_no > 1 is the repeat).
 
 export type Entity = "SPF" | "SAI" | null;
-export type PayParams = { entity: Entity; f: Filter; q: string; page: number; show: string; all?: boolean };
+export type PayParams = { entity: Entity; f: Filter; q: string; page: number; show: string; all?: boolean; cf?: ColState; valuesFor?: string };
 
 export const PAGE_SIZE = 100;
 
@@ -19,6 +21,7 @@ export function readPayParams(sp: Record<string, string | string[] | undefined>)
     q: (one(sp.q) ?? "").trim().slice(0, 80),
     page: Math.max(1, Number(one(sp.page)) || 1),
     show: one(sp.show) ?? "all",
+    cf: readColState(sp),
   };
 }
 
@@ -42,9 +45,14 @@ export class W {
 }
 
 // ---------------------------------------------------------------- lists
-export type Page<T> = { rows: T[]; total: number; sum: number; page: number; pages: number };
+export type Page<T> = { rows: T[]; total: number; sum: number; page: number; pages: number; values?: ColValue[] };
+/** What every list reads from the address besides its own filters: the page, "all" for downloads, the column filters, and (for the filter menu) one column's values. */
+export type ListParams = { page: number; all?: boolean; cf?: ColState; valuesFor?: string };
 
-export async function list<T>(view: string, w: W, order: string, pp: { page: number; all?: boolean }, sumCol: string): Promise<Page<T>> {
+export async function list<T>(view: string, w: W, order: string, pp: ListParams, sumCol: string): Promise<Page<T>> {
+  if (pp.valuesFor) return { rows: [], total: 0, sum: 0, page: 1, pages: 1, values: await columnValues(view, w, pp.cf, pp.valuesFor) };
+  if (pp.cf) await applyColFilters(w, view, pp.cf.filters);
+  if (pp.cf) order = await sortOrder(view, pp.cf.sort, order);
   const [stats] = await q<{ n: string; s: string | null }>(`select count(*) n, sum(${sumCol}) s from public.${view} where ${w.sql}`, w.params);
   const total = Number(stats.n);
   const size = pp.all ? 50000 : PAGE_SIZE; // "all" is for the CSV download

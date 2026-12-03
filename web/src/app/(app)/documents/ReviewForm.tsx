@@ -107,8 +107,8 @@ export function ReviewForm({ id, original, firstChecks, canEdit }: { id: string;
 
       <div>
         <h3 className="mb-2 font-display text-[0.95rem] font-bold">Lines</h3>
-        <div className="overflow-x-auto rounded-lg border border-line">
-          <table className="w-full min-w-[56rem] text-[0.88rem]">
+        <div className="rounded-lg border border-line">
+          <table className="w-full text-[0.88rem]">
             <thead><tr className="border-b border-line bg-surface text-left text-[0.7rem] uppercase tracking-wider text-muted">
               {["Grade", "Thk", "Width", "Length", "Qty", "Unit", "Weight kg", "Rate", "Per", "Amount", ""].map((h) => <th key={h} className="px-2 py-2 font-semibold">{h}</th>)}
             </tr></thead>

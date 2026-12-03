@@ -72,7 +72,7 @@ export async function StockSection({ f }: OverviewProps) {
           </div>
           <Card title="Latest sales" className="xl:col-span-3">
             {recent.length === 0 ? <p className="px-5 py-12 text-center text-[0.9rem] text-muted">No sales in this period with these filters.</p> : (
-              <div className="overflow-x-auto">
+              <div>
                 <table className="w-full">
                   <thead className="border-b border-line">
                     <tr><Th>Date</Th><Th>Grade</Th><Th>Plate / heat</Th><Th right>Weight</Th><Th>Book</Th></tr>
@@ -148,7 +148,7 @@ export async function OrdersSection({ ord, sp }: OverviewProps) {
         <div className="mt-6 grid gap-6 xl:grid-cols-5">
           <div className="xl:col-span-3"><CountHBar title="Who orders the most" subtitle={periodLabel(ord.f) + ", top 10 customers"} rows={o.topClients} tone="in" head="Customer" unit="orders" /></div>
           <Card title="Open orders, oldest delivery date first" className="xl:col-span-2">
-            <div className="overflow-x-auto">
+            <div>
               <table className="w-full">
                 <thead className="border-b border-line bg-surface/60"><tr><Th>Order</Th><Th>Customer</Th><Th>Due</Th><Th right>Lines</Th></tr></thead>
                 <tbody className="divide-y divide-line">

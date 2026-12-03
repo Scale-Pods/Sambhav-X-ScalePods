@@ -38,7 +38,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
       </nav>
       <Card>
         {rows.length === 0 ? <p className="px-5 py-8 text-center text-muted">No drafts here. Confirm a customer order or enquiry from Documents and it appears.</p> : (
-          <div className="overflow-x-auto">
+          <div>
             <table className="w-full">
               <thead><tr className="border-b border-line">
                 <Th>Draft</Th><Th>Customer</Th><Th>PO / ref</Th><Th>Date</Th>

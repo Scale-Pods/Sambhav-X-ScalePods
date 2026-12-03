@@ -19,21 +19,21 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const d = await leadsList(p);
   const link = linker("/mail/leads", sp);
   const cols: Col<LeadRow>[] = [
-    { label: "Received", info: "The date the enquiry came in.", cell: (r) => day(r.received_at) },
-    { label: "Name", cell: (r) => <span className="font-semibold">{r.name}</span> },
-    { label: "Company", cell: (r) => r.company, nowrap: false },
-    { label: "City", cell: (r) => [r.city, r.state].filter(Boolean).join(", ") },
-    { label: "Mobile", cell: (r) => r.mobile },
-    { label: "Product", cell: (r) => r.product, nowrap: false },
-    { label: "What they asked", cell: (r) => <span className="line-clamp-2 max-w-[22rem] whitespace-pre-line text-muted" title={r.message ?? ""}>{r.message}</span>, nowrap: false },
-    { label: "Type", cell: (r) => <Badge tone={r.query_kind === "Buy lead" ? "info" : r.query_kind === "Phone call" ? "warning" : "neutral"}>{r.query_kind}</Badge> },
+    { key: "received_at", kind: "date", label: "Received", info: "The date the enquiry came in.", cell: (r) => day(r.received_at) },
+    { key: "name", label: "Name", cell: (r) => <span className="font-semibold">{r.name}</span> },
+    { key: "company", label: "Company", cell: (r) => r.company, nowrap: false },
+    { key: "city", label: "City", cell: (r) => [r.city, r.state].filter(Boolean).join(", ") },
+    { key: "mobile", label: "Mobile", cell: (r) => r.mobile },
+    { key: "product", label: "Product", cell: (r) => r.product, nowrap: false },
+    { key: "message", label: "What they asked", cell: (r) => <span className="line-clamp-2 max-w-[22rem] whitespace-pre-line text-muted" title={r.message ?? ""}>{r.message}</span>, nowrap: false },
+    { key: "query_kind", label: "Type", cell: (r) => <Badge tone={r.query_kind === "Buy lead" ? "info" : r.query_kind === "Phone call" ? "warning" : "neutral"}>{r.query_kind}</Badge> },
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]}
       extra={<><ParamSearch placeholder="Name, company, city, product" value={p.q} />
         <ParamSelect name="kind" label="Type" value={p.kind} options={[{ value: "all", label: "All" }, { value: "Buy lead", label: "Buy leads" }, { value: "Direct enquiry", label: "Direct enquiries" }, { value: "Phone call", label: "Phone calls" }, { value: "Business enquiry", label: "Business enquiries" }]} /></>}>
       <Card title="IndiaMART leads">
-        <PayTable cols={cols} rows={d.rows} />
+        <PayTable list="mail-leads" cols={cols} rows={d.rows} />
         <ListFooter total={d.total} page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} format={(v) => String(v)} />
       </Card>
     </FilterShell>

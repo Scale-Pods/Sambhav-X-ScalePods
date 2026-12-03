@@ -25,7 +25,7 @@ export function ReceiptCard({ r, ctx, canDecide, showHeader = true }: { r: Recei
         <p className="text-[0.85rem] text-muted">{r.consignments.map((c) => `${c.entity ?? "?"} → ${c.destination ?? "?"}, truck ${c.truck_no ?? "?"} (${c.plates} plates, ${t3(c.tonnes)} t)`).join(" · ")}</p>
       )}
       {r.warnings.map((w, i) => <p key={i} className="text-[0.85rem] text-warn">{w}</p>)}
-      <div className="overflow-x-auto">
+      <div>
         <table className="w-full">
           <thead><tr className="border-b border-line"><Th>Company</Th><Th>Batch (heat)</Th><Th>Grade</Th><Th>Size mm</Th><Th right>Pieces</Th><Th right>Kg</Th><Th right info="Rupees per tonne, from the mill's mail.">Rate/t</Th><Th>Mill invoice item</Th><Th>Check</Th></tr></thead>
           <tbody className="divide-y divide-line">

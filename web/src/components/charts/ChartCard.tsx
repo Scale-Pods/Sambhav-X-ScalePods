@@ -29,7 +29,7 @@ export function ChartCard({ title, subtitle, legend, table, children, className 
           </button>
         </div>
       </div>
-      {asTable ? <div className="max-h-[22rem] overflow-auto">{table}</div> : <div className="px-3 pb-3 pt-4">{children}</div>}
+      {asTable ? <div className="max-h-[22rem] overflow-y-auto">{table}</div> : <div className="px-3 pb-3 pt-4">{children}</div>}
     </section>
   );
 }

@@ -45,8 +45,8 @@ export function ChallanPostPanel({ id, lines, canDecide }: { id: string; lines: 
     <div className="mb-5 space-y-3 rounded-lg border border-line bg-card p-4 text-[0.9rem]">
       <h3 className="font-display text-[0.95rem] font-bold">Post to stock</h3>
       <p className="text-[0.85rem] text-muted">The reading is confirmed. For each line, choose the plate it comes out of, or say it is not from our stock. Pieces and weight go out of that plate&apos;s balance. A written Balance is kept as a note; the plate keeps what is left.</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[46rem] text-[0.86rem]">
+      <div>
+        <table className="w-full text-[0.86rem]">
           <thead><tr className="border-b border-line text-left text-[0.7rem] uppercase tracking-wider text-muted"><th className="px-2 py-2">Line</th><th className="px-2 py-2">Comes out of</th><th className="px-2 py-2">Pieces</th><th className="px-2 py-2">Weight kg</th></tr></thead>
           <tbody className="divide-y divide-line">
             {lines.map((l, i) => (

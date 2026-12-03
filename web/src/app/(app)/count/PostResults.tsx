@@ -80,7 +80,7 @@ export async function PostResults({ sessionId, status, canSend, canDecide, me, f
         <div className="flex flex-wrap gap-2 border-b border-line px-5 py-3">
           {tabs.map(([k, l]) => <Link key={k} href={`/count?tab=post&s=${sessionId}&ps=${k}`} className={chip(filter === k)}>{l}</Link>)}
         </div>
-        <div className="overflow-x-auto">
+        <div>
           <table className="w-full">
             <thead className="border-b border-line bg-surface/60">
               <tr><Th>Plate</Th><Th>Result</Th><Th right>Books</Th><Th right>Counted</Th><Th right>Adjustment</Th><Th>Risk</Th><Th>Status</Th><th className={th}></th></tr>

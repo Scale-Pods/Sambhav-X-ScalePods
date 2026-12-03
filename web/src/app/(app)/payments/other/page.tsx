@@ -26,27 +26,27 @@ async function Body({ searchParams }: { searchParams: SP }) {
   if (view === "gpay") {
     const d = await gpayList(p);
     const cols: Col<GpayRow>[] = [
-      { label: "Date", cell: (r) => day(r.entered_at) }, { label: "What for", cell: (r) => <span className="font-semibold">{r.description}</span>, nowrap: false },
-      { label: "For whom", cell: (r) => r.for_whom }, { label: "Amount", right: true, cell: (r) => <span className="font-medium">{rupees2(r.amount)}</span> },
-      { label: "Paid by", cell: (r) => r.paid_by }, { label: "Screenshot", cell: (r) => <FileLink url={r.file_url} /> },
+      { key: "entered_at", kind: "date", label: "Date", cell: (r) => day(r.entered_at) }, { key: "description", label: "What for", cell: (r) => <span className="font-semibold">{r.description}</span>, nowrap: false },
+      { key: "for_whom", label: "For whom", cell: (r) => r.for_whom }, { key: "amount", kind: "number", label: "Amount", right: true, cell: (r) => <span className="font-medium">{rupees2(r.amount)}</span> },
+      { key: "paid_by", label: "Paid by", cell: (r) => r.paid_by }, { label: "Screenshot", cell: (r) => <FileLink url={r.file_url} /> },
     ];
-    table = <><PayTable cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Paid" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-gpay")} format={rupeesShort} /></>;
+    table = <><PayTable list="pay-gpay" cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Paid" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-gpay")} format={rupeesShort} /></>;
   } else if (view === "cash") {
     const d = await pettyList(p);
     const cols: Col<PettyRow>[] = [
-      { label: "Date", cell: (r) => day(r.entered_at) }, { label: "Spent by", cell: (r) => r.who }, { label: "On what", cell: (r) => <span className="font-semibold">{r.what}</span>, nowrap: false },
-      { label: "Amount", right: true, cell: (r) => <span className="font-medium">{rupees2(r.amount)}</span> }, { label: "Bill", cell: (r) => <FileLink url={r.file_url} /> },
+      { key: "entered_at", kind: "date", label: "Date", cell: (r) => day(r.entered_at) }, { key: "who", label: "Spent by", cell: (r) => r.who }, { key: "what", label: "On what", cell: (r) => <span className="font-semibold">{r.what}</span>, nowrap: false },
+      { key: "amount", kind: "number", label: "Amount", right: true, cell: (r) => <span className="font-medium">{rupees2(r.amount)}</span> }, { label: "Bill", cell: (r) => <FileLink url={r.file_url} /> },
     ];
-    table = <><PayTable cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Spent" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-cash")} format={rupeesShort} /></>;
+    table = <><PayTable list="pay-cash" cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Spent" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-cash")} format={rupeesShort} /></>;
   } else {
     const d = await brokerageList(p);
     const cols: Col<BrokerageRow>[] = [
-      { label: "Date", cell: (r) => day(r.entry_date) }, { label: "Company", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
-      { label: "Party", cell: (r) => <span className="font-semibold">{r.party}</span>, nowrap: false }, { label: "Broker", cell: (r) => r.broker },
-      { label: "Weight", right: true, cell: (r) => (r.weight ? amount(r.weight) : "") }, { label: "Rate", right: true, cell: (r) => (r.rate ? amount(r.rate) : "") },
-      { label: "Basic", right: true, cell: (r) => <span className="font-medium">{rupees2(r.basic_amount)}</span> },
+      { key: "entry_date", kind: "date", label: "Date", cell: (r) => day(r.entry_date) }, { key: "entity", label: "Company", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
+      { key: "party", label: "Party", cell: (r) => <span className="font-semibold">{r.party}</span>, nowrap: false }, { key: "broker", label: "Broker", cell: (r) => r.broker },
+      { key: "weight", kind: "number", label: "Weight", right: true, cell: (r) => (r.weight ? amount(r.weight) : "") }, { key: "rate", kind: "number", label: "Rate", right: true, cell: (r) => (r.rate ? amount(r.rate) : "") },
+      { key: "basic_amount", kind: "number", label: "Basic", right: true, cell: (r) => <span className="font-medium">{rupees2(r.basic_amount)}</span> },
     ];
-    table = <><PayTable cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Total" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-brokerage")} format={rupeesShort} /></>;
+    table = <><PayTable list="pay-brokerage" cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Total" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-brokerage")} format={rupeesShort} /></>;
   }
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]} extra={<PayExtras entity={p.entity ?? "all"} q={p.q} placeholder="Search" />}>

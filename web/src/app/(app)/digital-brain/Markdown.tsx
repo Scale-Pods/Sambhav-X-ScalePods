@@ -35,7 +35,7 @@ export function Markdown({ text, refs }: { text: string; refs?: RefLink[] }) {
             return <a href={href} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">{children}</a>;
           },
           code: ({ children }) => <code className="rounded bg-surface px-1 py-0.5 font-mono text-[0.88em]">{children}</code>,
-          table: ({ children }) => <div className="my-3 overflow-x-auto rounded-md border border-line"><table className="w-full text-[0.88rem]">{children}</table></div>,
+          table: ({ children }) => <div className="my-3 rounded-md border border-line"><table className="w-full text-[0.88rem]">{children}</table></div>,
           thead: ({ children }) => <thead className="bg-surface text-left text-[0.74rem] uppercase tracking-wider text-muted">{children}</thead>,
           th: ({ children }) => <th className="px-3 py-2 font-semibold">{children}</th>,
           td: ({ children }) => <td className="border-t border-line px-3 py-1.5 align-top">{children}</td>,

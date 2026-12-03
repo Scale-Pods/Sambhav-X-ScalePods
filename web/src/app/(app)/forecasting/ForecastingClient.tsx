@@ -251,7 +251,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
           </div>
 
           <Card title="Cover and ordering, by grade and thickness" aside={<span className="text-[0.8rem] text-muted">{snap.stockCells.length} lines</span>}>
-            <div className="overflow-x-auto">
+            <div>
               <table className="w-full text-left">
                 <thead className="border-b border-line bg-surface/50">
                   <tr><Th>Grade</Th><Th right>Size (mm)</Th><Th right>Stock (kg)</Th><Th right>From mill (kg)</Th><Th right>Sold a month (kg)</Th><Th right>Value</Th><Th right>Cover (months)</Th><Th>Zone</Th><Th>What to do</Th></tr>
@@ -310,7 +310,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
             </Card>
 
             <Card title="The same quarter in earlier years">
-              <div className="overflow-x-auto">
+              <div>
                 <table className="w-full text-left">
                   <thead className="border-b border-line bg-surface/50">
                     <tr><Th>Quarter</Th><Th right>Sales (with GST)</Th><Th right>Gross profit</Th><Th right>Plates sold</Th></tr>
@@ -336,7 +336,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
           </div>
 
           <Card title={`Targets per person for ${snap.quarterBounds.label}`} aside={msg(targetMsg)}>
-            <div className="overflow-x-auto">
+            <div>
               <table className="w-full text-left">
                 <thead className="border-b border-line bg-surface/50">
                   <tr><Th>Person</Th><Th>Co.</Th><Th right>Conservative (₹)</Th><Th right>Aggressive (₹)</Th><Th right>New customers</Th><Th right>Debtor days</Th><Th right>Forecast</Th><Th info={false}>Action</Th></tr>
@@ -378,7 +378,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
         <div className="space-y-6">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Dream 11 (4 grow · 4 win back · 3 crack)">
-              <div className="overflow-x-auto">
+              <div>
                 <table className="w-full text-left">
                   <thead className="border-b border-line bg-surface/50"><tr><Th>Slot</Th><Th>Customer</Th><Th>Salesperson</Th></tr></thead>
                   <tbody className="divide-y divide-line">
@@ -421,7 +421,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
           </div>
 
           <Card title="Top 20 customers by sales, last 12 months">
-            <div className="overflow-x-auto">
+            <div>
               <table className="w-full text-left">
                 <thead className="border-b border-line bg-surface/50"><tr><Th>Customer</Th><Th right>Sales</Th><Th right>Invoices</Th><Th right>Last invoice</Th><Th right>Owes</Th><Th right>Oldest overdue</Th></tr></thead>
                 <tbody className="divide-y divide-line">
@@ -486,7 +486,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
           </Card>
 
           <Card title="Suppliers, last 12 months (P11)">
-            <div className="overflow-x-auto">
+            <div>
               <table className="w-full text-left">
                 <thead className="border-b border-line bg-surface/50"><tr><Th>Supplier</Th><Th right>Bills</Th><Th right>Spend</Th></tr></thead>
                 <tbody className="divide-y divide-line">
@@ -498,7 +498,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
           </Card>
 
           <Card title="Open orders and delivery dates (P12)" aside={snap.deliveryHealth.withinDatePct == null ? null : <Badge tone={snap.deliveryHealth.pastDeliveryDate > 0 ? "warning" : "ok"}>{snap.deliveryHealth.withinDatePct}% within date</Badge>}>
-            <div className="overflow-x-auto">
+            <div>
               <table className="w-full text-left">
                 <thead className="border-b border-line bg-surface/50"><tr><Th>Salesperson</Th><Th right>Open</Th><Th right>Past date</Th></tr></thead>
                 <tbody className="divide-y divide-line">

@@ -23,13 +23,13 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const [o, d] = await Promise.all([vehiclesOverview(p), tripsList(p)]);
   const link = linker("/orders/vehicles", sp);
   const cols: Col<TripRow>[] = [
-    { label: "Date", cell: (r) => day(r.dispatch_date) },
-    { label: "Vehicle", cell: (r) => <span className="font-semibold">{r.vehicle_no}</span> },
-    { label: "Yard", cell: (r) => (r.plot === "D15" ? "Plot D-15" : "Plot 753") },
-    { label: "Grade", cell: (r) => r.grade },
-    { label: "Invoice", info: "The invoice number written in the vehicle register for this trip.", cell: (r) => r.invoice_no },
-    { label: "For", cell: (r) => r.entity },
-    { label: "Weight (kg)", right: true, cell: (r) => (r.weight_kg ? Math.round(Number(r.weight_kg)).toLocaleString("en-IN") : "") },
+    { key: "dispatch_date", kind: "date", label: "Date", cell: (r) => day(r.dispatch_date) },
+    { key: "vehicle_no", label: "Vehicle", cell: (r) => <span className="font-semibold">{r.vehicle_no}</span> },
+    { key: "plot", label: "Yard", cell: (r) => (r.plot === "D15" ? "Plot D-15" : "Plot 753") },
+    { key: "grade", label: "Grade", cell: (r) => r.grade },
+    { key: "invoice_no", label: "Invoice", info: "The invoice number written in the vehicle register for this trip.", cell: (r) => r.invoice_no },
+    { key: "entity", label: "For", cell: (r) => r.entity },
+    { key: "weight_kg", kind: "number", label: "Weight (kg)", right: true, cell: (r) => (r.weight_kg ? Math.round(Number(r.weight_kg)).toLocaleString("en-IN") : "") },
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]}
@@ -52,7 +52,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <CountHBar title="Grades sent out" subtitle="Top 10 by tonnes" rows={o.byGrade.map((r) => ({ label: r.label, value: r.kg / 1000, extra: `${r.n} trips` }))} tone="out" head="Grade" unit="t" />
         <Card title="Checked against the register's own monthly totals">
-          <div className="overflow-x-auto">
+          <div>
             <table className="w-full">
               <thead className="border-b border-line bg-surface/60"><tr><Th>Month</Th><Th right>Plot 753 (t)</Th><Th right>Plot D-15 (t)</Th><Th right>RS + SAM (t)</Th></tr></thead>
               <tbody className="divide-y divide-line">
@@ -67,7 +67,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
       </div>
 
       <Card title="Trips" className="mt-6">
-        <PayTable cols={cols} rows={d.rows} />
+        <PayTable list="trips" cols={cols} rows={d.rows} />
         <ListFooter total={d.total} sum={d.sum} sumLabel="Weight" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} format={(v) => `${t1.format(v / 1000)} t`} />
       </Card>
     </FilterShell>

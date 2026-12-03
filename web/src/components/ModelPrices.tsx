@@ -52,8 +52,8 @@ export function ModelPrices({ roles = {} }: { roles?: Record<string, string> }) 
 
             <h3 className="mt-4 text-[0.92rem] font-bold">1. Cost of a question (cheapest first)</h3>
             <p className="text-[0.8rem] text-muted">Measured on 8 real questions about our stock, debtors, invoices, leads and orders. A longer or vaguer question costs more.</p>
-            <div className="mt-1.5 overflow-x-auto rounded-lg border border-line">
-              <table className="w-full min-w-[34rem] text-[0.84rem]">
+            <div className="mt-1.5 rounded-lg border border-line">
+              <table className="w-full text-[0.84rem]">
                 <thead className="bg-surface"><tr><th className={th}>Model</th><th className={th + " text-right"}>One question</th><th className={th + " text-right"}>100 questions</th><th className={th + " text-right"}>1,000 questions</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {rows.map((m) => { const u = perQuestion(m); return (
@@ -70,8 +70,8 @@ export function ModelPrices({ roles = {} }: { roles?: Record<string, string> }) 
 
             <h3 className="mt-5 text-[0.92rem] font-bold">2. List price per 1 million tokens</h3>
             <p className="text-[0.8rem] text-muted">What the providers charge. One question uses roughly 7,000 tokens, so 1 million tokens is about 150 questions. Output costs more than input. “Repeated input” is text the provider has seen a moment ago and bills lower (OpenAI only).</p>
-            <div className="mt-1.5 overflow-x-auto rounded-lg border border-line">
-              <table className="w-full min-w-[34rem] text-[0.84rem]">
+            <div className="mt-1.5 rounded-lg border border-line">
+              <table className="w-full text-[0.84rem]">
                 <thead className="bg-surface"><tr><th className={th}>Model</th><th className={th + " text-right"}>Input</th><th className={th + " text-right"}>Repeated input</th><th className={th + " text-right"}>Output</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {[...MODEL_LIST].sort((a, b) => a.out - b.out || a.in - b.in).map((m) => (
@@ -86,8 +86,8 @@ export function ModelPrices({ roles = {} }: { roles?: Record<string, string> }) 
             </div>
 
             <h3 className="mt-5 text-[0.92rem] font-bold">3. Which model for what</h3>
-            <div className="mt-1.5 overflow-x-auto rounded-lg border border-line">
-              <table className="w-full min-w-[34rem] text-[0.84rem]">
+            <div className="mt-1.5 rounded-lg border border-line">
+              <table className="w-full text-[0.84rem]">
                 <thead className="bg-surface"><tr><th className={th}>Model</th><th className={th}>Use it for</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {MODEL_LIST.map((m) => <tr key={m.key}><td className={td}>{name(m)}</td><td className={td}>{m.note}</td></tr>)}

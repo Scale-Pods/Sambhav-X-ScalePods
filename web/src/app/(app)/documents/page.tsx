@@ -59,7 +59,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         {rows.length === 0 ? (
           <p className="px-5 py-8 text-center text-muted">Nothing here.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div>
             <table className="w-full">
               <thead><tr className="border-b border-line">
                 <Th>File</Th><Th info="What the document was read as: a customer PO, an enquiry, a vendor invoice or a mill certificate.">Kind</Th><Th info="The buyer, vendor or mill named on the document.">From</Th><Th info="The number on the document: PO number, invoice number or certificate number.">Ref</Th><Th>Date</Th>

@@ -41,7 +41,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
 
       {done.length > 0 && (
         <Card title="Earlier mails">
-          <div className="overflow-x-auto">
+          <div>
             <table className="w-full">
               <thead><tr className="border-b border-line"><Th>Mail</Th><Th>Mailbox</Th><Th>Received</Th><Th right>Plates</Th><Th right>Tonnes</Th><Th>Decision</Th></tr></thead>
               <tbody className="divide-y divide-line">

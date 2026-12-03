@@ -75,7 +75,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
             </a>
           )}
         </div>
-        <div className="overflow-x-auto">
+        <div>
           <table className="w-full">
             <thead className="border-b border-line bg-surface/60">
               <tr>

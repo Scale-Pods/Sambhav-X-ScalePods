@@ -38,7 +38,7 @@ export async function Reconciliation({ sessionId, filter, canExport, startedLabe
         <div className="flex flex-wrap gap-2 border-b border-line px-5 py-3">
           {tabs.map(([k, l]) => <Link key={k} href={`/count?tab=reconcile&s=${sessionId}&rs=${k}`} className={chip(filter === k)}>{l}</Link>)}
         </div>
-        <div className="overflow-x-auto">
+        <div>
           <table className="w-full">
             <thead className="border-b border-line bg-surface/60">
               <tr>

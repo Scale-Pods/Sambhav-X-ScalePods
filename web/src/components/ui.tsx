@@ -66,8 +66,8 @@ export function Badge({ tone = "neutral", children, info }: { tone?: keyof typeo
 
 export const th = "px-4 py-2.5 text-left text-[0.72rem] font-semibold uppercase tracking-wider text-muted";
 /** A table heading. When its text is in the glossary (lib/glossary.ts) an "i" explains it; `info` gives the explanation directly, `info={false}` switches it off. */
-export function Th({ children, right, className = "", info }: { children: ReactNode; right?: boolean; className?: string; info?: ReactNode | false }) {
-  const label = typeof children === "string" ? children : null;
+export function Th({ children, right, className = "", info, term }: { children: ReactNode; right?: boolean; className?: string; info?: ReactNode | false; term?: string }) {
+  const label = typeof children === "string" ? children : term ?? null;
   return (
     <th className={th + (right ? " text-right" : "") + (className ? " " + className : "")}>
       {children}{info ? <Info>{info}</Info> : info === false || !label || !explain(label) ? null : <Info term={label} />}

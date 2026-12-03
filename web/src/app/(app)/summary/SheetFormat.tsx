@@ -5,15 +5,15 @@ const f = (v: number | null) => (v == null ? "" : n0.format(Math.round(v)));
 const f2 = (v: number | null) => (v == null ? "" : new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v));
 const dmy = (iso: string) => iso.split("-").reverse().map((x, i) => (i === 2 ? x.slice(2) : x)).join("-");
 
-const hd = "whitespace-nowrap bg-steel px-2.5 py-2 text-[0.72rem] font-bold uppercase tracking-wide text-steel-ink";
-const td = "whitespace-nowrap border-t border-line px-2.5 py-1.5 text-[0.84rem]";
+const hd = "whitespace-nowrap bg-steel px-1.5 py-2 text-[0.66rem] xl:px-2.5 xl:text-[0.72rem] font-bold uppercase tracking-wide text-steel-ink";
+const td = "whitespace-nowrap border-t border-line px-1.5 py-1.5 text-[0.78rem] xl:px-2.5 xl:text-[0.84rem]";
 
 /** One book's Summary, laid out like the Summary tab of its stock sheet. */
 export function SheetFormat({ d, asOf }: { d: Fmt; asOf: string }) {
   return (
     <div className="space-y-2">
       <h3 className="font-display text-[0.95rem] font-bold">{d.title}</h3>
-      <div className="overflow-auto rounded-lg border border-line" style={{ maxHeight: "max(22rem, calc(100dvh - 16rem))" }}>
+      <div className="overflow-y-auto rounded-lg border border-line" style={{ maxHeight: "max(22rem, calc(100dvh - 16rem))" }}>
         <table className="w-full border-separate border-spacing-0">
           <thead className="sticky top-0 z-10">
             <tr>

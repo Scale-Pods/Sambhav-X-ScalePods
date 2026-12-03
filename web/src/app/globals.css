@@ -125,6 +125,14 @@ table:not(.no-grid) :is(th, td):not(:last-child) { border-right: 1px solid var(-
 table:not(.no-grid) :is(th, td) { border-bottom-color: var(--grid); }
 table:not(.no-grid) tr { border-color: var(--grid); }
 
+/* No sideways scrolling: every table fits the width of the screen and only the page scrolls up and down. Long text wraps (inside a
+   long word too, when it must) instead of pushing the table wider; below 1280px even cells marked "no wrap" wrap, except numbers. */
+main table { max-width: 100%; }
+main table :is(td, th) { overflow-wrap: anywhere; }
+@media (max-width: 1279px) {
+  main table :is(td, th).whitespace-nowrap:not(.num), main table :is(td, th).truncate:not(.num) { white-space: normal; }
+}
+
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;

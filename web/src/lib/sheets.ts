@@ -1,5 +1,6 @@
 import "server-only";
 import { q, qTx } from "./db";
+import { BLANK, type ColState, type ColValue } from "./colstate";
 
 // The live, read-only copy of the client's Google Sheets (filled once a day and on request by tools/sync/sheets_sync.py).
 // Row-level security lets administrators read it; everyone else gets nothing back.
@@ -47,9 +48,48 @@ export type TabData = { header: SheetRow | null; frozen: SheetRow[]; rows: Sheet
 /**
  * One tab, the way the sheet shows it. The header row and the frozen rows above it (group labels such as "Client Details") come from the
  * per-tab facts worked out at each sync; the rows follow in sheet order, a page at a time. `search` matches any cell.
- * Everything is read in one transaction, so a tab costs two quick queries (three when searching).
+ * Everything is read in one transaction, so a tab costs two quick queries (three when searching or filtering).
  */
-export async function sheetTab(key: string, tab: string, page: number, search: string): Promise<TabData> {
+export async function sheetTab(key: string, tab: string, page: number, search: string, st?: ColState): Promise<TabData> {
+  return sheetTabImpl(key, tab, page, search, st);
+}
+
+// Column filters on a sheet copy. A column is "c" + its position (c0 = column A). The cells are text, so a number filter reads a cell as a number
+// only when it looks like one (commas allowed).
+const NUM = (i: number) => `(case when btrim(cells->>${i}) ~ '^-?[0-9][0-9,]*(\\.[0-9]+)?$' then replace(btrim(cells->>${i}), ',', '')::numeric end)`;
+const colIndex = (c: string) => (/^c\d{1,3}$/.test(c) ? Number(c.slice(1)) : null);
+
+function sheetFilters(st: ColState | undefined, params: unknown[], except?: string): string {
+  if (!st) return "true";
+  const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  const parts: string[] = [];
+  for (const [col, f] of Object.entries(st.filters)) {
+    const i = colIndex(col);
+    if (i == null || col === except) continue;
+    if (f.v?.length) parts.push(`coalesce(nullif(btrim(cells->>${i}), ''), '${BLANK}') = any(${p(f.v)}::text[])`);
+    if (f.c) parts.push(`cells->>${i} ilike ${p(`%${f.c.replace(/[\\%_]/g, (m) => "\\" + m)}%`)}`);
+    if (f.a && Number.isFinite(Number(f.a))) parts.push(`${NUM(i)} >= ${p(Number(f.a))}::numeric`);
+    if (f.b && Number.isFinite(Number(f.b))) parts.push(`${NUM(i)} <= ${p(Number(f.b))}::numeric`);
+  }
+  return parts.length ? parts.join(" and ") : "true";
+}
+
+/** The values of one column of a tab with how often each appears, under the tab's other filters and search (for the column's filter menu). */
+export async function sheetValues(key: string, tab: string, col: string, search: string, st: ColState | undefined): Promise<ColValue[]> {
+  const i = colIndex(col);
+  if (i == null) return [];
+  return qTx(async (q) => {
+    const [m] = await q<{ header_row: number | null }>(`select header_row from public.v_sheet_tab_meta where source_key = $1 and tab = $2`, [key, tab]);
+    if (!m) return [];
+    const params: unknown[] = [key, tab, m.header_row ?? 0, search ? `%${search.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null];
+    const where = sheetFilters(st, params, col);
+    return q<ColValue>(`select coalesce(nullif(btrim(cells->>${i}), ''), '${BLANK}') v, count(*)::int n from public.sheet_rows
+      where source_key = $1 and tab = $2 and deleted_at is null and row_no > $3 and ($4::text is null or cells::text ilike $4) and ${where}
+      group by 1 order by 2 desc, 1 limit 300`, params);
+  });
+}
+
+async function sheetTabImpl(key: string, tab: string, page: number, search: string, st?: ColState): Promise<TabData> {
   return qTx(async (q) => {
     const [m] = await q<{ header_row: number | null; frozen: SheetRow[]; total: number; width: number }>(
       `select header_row, frozen, total, width from public.v_sheet_tab_meta where source_key = $1 and tab = $2`, [key, tab]);
@@ -57,18 +97,23 @@ export async function sheetTab(key: string, tab: string, page: number, search: s
     const after = m.header_row ?? 0;
     const like = search ? `%${search.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null;
     let total = m.total;
-    if (like) {
+    const params: unknown[] = [key, tab, after, like];
+    const filtered = sheetFilters(st, params);
+    const si = st?.sort ? colIndex(st.sort.col) : null;
+    const dir = st?.sort?.desc ? "desc" : "asc";
+    const order = si == null ? "row_no" : `${NUM(si)} ${dir} nulls last, nullif(btrim(cells->>${si}), '') ${dir} nulls last, row_no`;
+    if (like || filtered !== "true") {
       const [s] = await q<{ total: number }>(
-        `select count(*)::int total from public.sheet_rows where source_key = $1 and tab = $2 and deleted_at is null and row_no > $3 and cells::text ilike $4`, [key, tab, after, like]);
+        `select count(*)::int total from public.sheet_rows where source_key = $1 and tab = $2 and deleted_at is null and row_no > $3 and ($4::text is null or cells::text ilike $4) and ${filtered}`, params);
       total = s.total;
     }
     const pages = Math.max(1, Math.ceil(total / PAGE));
     const p = Math.max(1, Math.min(page, pages));
     const rows = await q<SheetRow>(
       `select row_no, cells, links from public.sheet_rows
-       where source_key = $1 and tab = $2 and deleted_at is null and row_no > $3 and ($4::text is null or cells::text ilike $4)
-       order by row_no limit ${PAGE} offset $5`,
-      [key, tab, after, like, (p - 1) * PAGE]);
+       where source_key = $1 and tab = $2 and deleted_at is null and row_no > $3 and ($4::text is null or cells::text ilike $4) and ${filtered}
+       order by ${order} limit ${PAGE} offset ${(p - 1) * PAGE}`,
+      params);
     const header = m.header_row == null ? null : (m.frozen.find((r) => r.row_no === m.header_row) ?? null);
     return { header, frozen: m.frozen, rows, total, page: p, pages, size: PAGE, width: Math.max(m.width, 1) };
   });

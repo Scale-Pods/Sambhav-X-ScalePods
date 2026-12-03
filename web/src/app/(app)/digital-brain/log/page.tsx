@@ -49,8 +49,8 @@ async function Body() {
         </Card>
       )}
       <Card title="Recent questions">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[56rem]">
+        <div>
+          <table className="w-full">
             <thead className="border-b border-line bg-surface/60"><tr><th className={th}>When</th><th className={th}>Who</th><th className={th}>Question</th><th className={th}>Looked at</th><th className={th}>Model</th><th className={th + " text-right"}>Cost</th><th className={th + " text-right"}>Time</th></tr></thead>
             <tbody className="divide-y divide-line">
               {rows.map((r, i) => (

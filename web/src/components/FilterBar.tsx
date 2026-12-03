@@ -154,7 +154,7 @@ function GradePicker({ f, go, grades }: { f: Filter; go: (f: Filter) => void; gr
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input autoFocus value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Find a grade" className="w-full rounded-md border border-line bg-field py-1.5 pl-8 pr-2 text-[0.85rem]" />
           </div>
-          <ul className="max-h-72 overflow-auto py-1">
+          <ul className="max-h-72 overflow-y-auto py-1">
             {shown.map((g) => (
               <li key={g}>
                 <button type="button" onClick={() => toggle(g)} aria-pressed={f.grades.includes(g)} className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[0.85rem] hover:bg-surface">

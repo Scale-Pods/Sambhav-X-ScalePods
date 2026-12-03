@@ -87,7 +87,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
             {ims.map((d) => d && <SheetFormat key={d.book} d={d} asOf={todayIST()} />)}
           </div>
         ) : rows.length === 0 ? <p className="px-5 py-14 text-center text-muted">Nothing matches these filters.</p> : (
-          <div className="overflow-x-auto">
+          <div>
             <table className="w-full">
               <thead className="border-b border-line bg-surface/60">
                 <tr>

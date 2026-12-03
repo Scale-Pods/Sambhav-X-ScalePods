@@ -72,7 +72,7 @@ async function Body({ params, searchParams }: { params: P; searchParams: SP }) {
         </form>
       </div>
 
-      <nav className="flex gap-1.5 overflow-x-auto pb-0.5" aria-label="Grades">
+      <nav className="flex flex-wrap gap-1.5 pb-0.5" aria-label="Grades">
         {tabs.map((t) => (
           <Link key={t.tab} href={href({ tab: t.tab, q: undefined })} aria-current={t.tab === tab ? "page" : undefined}
             className={"flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[0.82rem] font-medium transition-colors " + (t.tab === tab ? "border-brand bg-brand text-white shadow-sm" : "border-line bg-card text-muted hover:border-grid hover:text-ink")}>
@@ -93,14 +93,14 @@ async function Body({ params, searchParams }: { params: P; searchParams: SP }) {
       </div>
 
       {data.sections.length > 1 && (
-        <nav className="flex items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Thickness">
+        <nav className="flex flex-wrap items-center gap-1.5 pb-0.5" aria-label="Thickness">
           <span className="mr-1 shrink-0 text-[0.72rem] font-semibold uppercase tracking-wider text-muted">Jump to</span>
           {data.sections.map((s) => <a key={s.thk} href={`#t-${s.thk}`} className="shrink-0 rounded-md border border-line bg-card px-2 py-0.5 text-[0.78rem] font-medium text-muted hover:border-grid hover:text-ink">{s.thk} mm</a>)}
         </nav>
       )}
 
       <div className="overflow-hidden rounded-lg border border-line bg-card shadow-[0_1px_2px_rgba(24,34,45,0.04)]">
-        <div className="max-h-[max(20rem,calc(100dvh-21rem))] overflow-auto">
+        <div className="max-h-[max(20rem,calc(100dvh-21rem))] overflow-y-auto">
           {data.sections.length === 0 && <p className="px-5 py-10 text-[0.92rem] text-muted">{search ? `Nothing in ${tab} matches “${search}”.` : "Nothing in this tab."}</p>}
           {data.sections.map((s) => <SectionView key={s.thk} s={s} hl={hl} />)}
         </div>

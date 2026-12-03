@@ -69,7 +69,7 @@ async function Body({ searchParams }: { searchParams: Promise<Record<string, str
 
       <Card title="Recent syncs">
         {s.runs.length === 0 ? <p className="px-5 py-8 text-center text-muted">No syncs yet.</p> : (
-          <div className="overflow-x-auto">
+          <div>
             <table className="w-full">
               <thead className="border-b border-line bg-surface/60"><tr><Th>Started</Th><Th>How</Th><Th info="Done: it finished properly. Running: in progress. Partly or Failed: it stopped early; the Problem column says why.">Result</Th><Th right>Records</Th><Th>Problem</Th></tr></thead>
               <tbody className="divide-y divide-line">

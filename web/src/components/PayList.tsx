@@ -2,10 +2,13 @@ import { Th } from "@/components/ui";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Download, FileText } from "lucide-react";
-import { td, th } from "./ui";
+import { td } from "./ui";
 import { isoDay } from "@/lib/money";
+import { ActiveFilters, ColumnMenu } from "./ColumnMenu";
+import type { ColKind, ColValue } from "@/lib/colstate";
 
-export type Col<T> = { label: string; right?: boolean; info?: ReactNode | false; cell: (r: T) => ReactNode; nowrap?: boolean };
+/** One column. `key` is the field it shows (a column of the list's view): with it, the header gets the filter and sort menu. `kind` says how to sort and filter it. */
+export type Col<T> = { label: string; right?: boolean; info?: ReactNode | false; cell: (r: T) => ReactNode; nowrap?: boolean; key?: string; kind?: ColKind };
 
 const day = (v: unknown) => {
   const iso = isoDay(v);
@@ -13,19 +16,44 @@ const day = (v: unknown) => {
 };
 export { day };
 
-/** A plain, dense register: one row per entry, numbers right-aligned. */
-export function PayTable<T>({ cols, rows, empty = "Nothing matches." }: { cols: Col<T>[]; rows: T[]; empty?: string }) {
+/**
+ * A plain, dense register: one row per entry, numbers right-aligned. It fits the width of the screen (text wraps, nothing scrolls sideways);
+ * on smaller screens each row becomes a card. With `list` (the list's name for the server) or `values` (for a short list filtered in memory),
+ * every column that has a `key` gets a Google-Sheets-style menu to sort and filter it.
+ */
+export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]> }) {
+  const menus = Boolean(list || values);
+  const wide = cols.length > 9;
+  const cell = wide ? "px-2.5 py-2 text-[0.86rem]" : td;
+  const head = (c: Col<T>) => (menus && c.key ? <ColumnMenu col={c.key} label={c.label} kind={c.kind} list={list} values={values?.[c.key]} right={c.right} /> : c.label);
+  const labels = Object.fromEntries(cols.filter((c) => c.key).map((c) => [c.key!, c.label]));
+  const first = cols[0];
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full">
+    <div>
+      {menus && <ActiveFilters labels={labels} />}
+      {/* cards below the width where a table of this many columns would have to scroll */}
+      <div className={(wide ? "lg:hidden" : "sm:hidden") + " divide-y divide-line"}>
+        {rows.length === 0 && <p className="px-5 py-10 text-center text-muted">{empty}</p>}
+        {rows.map((r, i) => (
+          <div key={i} className="space-y-1.5 px-4 py-3">
+            <div className="font-semibold [overflow-wrap:anywhere]">{first.cell(r)}</div>
+            <dl className="grid grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-3 gap-y-1 text-[0.86rem]">
+              {cols.slice(1).filter((c) => c.label).map((c) => (
+                <div key={c.label} className="contents"><dt className="text-muted">{c.label}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{c.cell(r)}</dd></div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+      <table className={(wide ? "hidden lg:table" : "hidden sm:table") + " w-full"}>
         <thead className="border-b border-line bg-surface/60">
-          <tr>{cols.map((c) => <Th key={c.label} right={c.right} info={c.info} className="whitespace-nowrap">{c.label}</Th>)}</tr>
+          <tr>{cols.map((c) => <Th key={c.label} right={c.right} info={c.info} term={c.label} className={wide ? "px-2.5" : ""}>{head(c)}</Th>)}</tr>
         </thead>
         <tbody className="divide-y divide-line">
           {rows.length === 0 && <tr><td colSpan={cols.length} className="px-5 py-10 text-center text-muted">{empty}</td></tr>}
           {rows.map((r, i) => (
             <tr key={i} className="hover:bg-surface/60">
-              {cols.map((c) => <td key={c.label} className={td + (c.right ? " num text-right" : "") + (c.nowrap === false ? "" : " whitespace-nowrap")}>{c.cell(r)}</td>)}
+              {cols.map((c) => <td key={c.label} className={cell + (c.right ? " num whitespace-nowrap text-right" : "") + (c.nowrap === true || c.kind === "date" ? " whitespace-nowrap" : " [overflow-wrap:anywhere]")}>{c.cell(r)}</td>)}
             </tr>
           ))}
         </tbody>

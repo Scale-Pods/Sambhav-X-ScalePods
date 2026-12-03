@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // PDF page rendering (WebAssembly) and image resizing run as plain Node packages, not bundled
   serverExternalPackages: ["mupdf", "sharp"],
+  // HDFC's own RTGS / NEFT form, filled by the RTGS route: shipped with the server code
+  outputFileTracingIncludes: { "/api/payments/rtgs/pdf": ["./assets/hdfc-rtgs-neft.pdf"] },
   partialPrefetching: true,
   // the site may not be shown inside another site (clickjacking), and browsers must not guess file types or leak the full address to other sites
   async headers() {

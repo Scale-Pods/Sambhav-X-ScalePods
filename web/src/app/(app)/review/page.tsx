@@ -79,7 +79,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
           </Link>
         ))}
       </div>
-      <div className="overflow-x-auto">
+      <div>
         <table className="w-full">
           <thead className="border-b border-line bg-surface/60">
             <tr><Th info="Serious needs action, Check should be looked at, Note is for information.">Level</Th><Th>What was found</Th><Th>Plate</Th><Th right>Action</Th></tr>

@@ -2,10 +2,11 @@ import "server-only";
 import { qTx } from "./db";
 import { parseFilter, todayIST, type Filter, type Preset } from "./filters";
 import { W, list, type Page } from "./payments";
+import { readColState, type ColState } from "./colstate";
 
 // Mail, quotations and leads, read from the typed views over the synced Google Sheets (migration 24).
 
-export type MailParams = { f: Filter; q: string; page: number; show: string; kind: string; state: string; grade: string; all?: boolean };
+export type MailParams = { f: Filter; q: string; page: number; show: string; kind: string; state: string; grade: string; all?: boolean; cf?: ColState; valuesFor?: string };
 
 export function readMailParams(sp: Record<string, string | string[] | undefined>, fallback: Preset = "fy"): MailParams {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -17,6 +18,7 @@ export function readMailParams(sp: Record<string, string | string[] | undefined>
     kind: one(sp.kind) ?? "all",
     state: one(sp.state) ?? "Pending",
     grade: one(sp.grade) ?? "all",
+    cf: readColState(sp),
   };
 }
 

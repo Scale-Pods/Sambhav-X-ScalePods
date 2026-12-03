@@ -23,13 +23,13 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const d = await clientsList(p);
   const link = linker("/mail/clients", sp);
   const cols: Col<ClientRow>[] = [
-    { label: "Client", cell: (r) => <span className="font-semibold">{r.client_name}</span>, nowrap: false },
-    { label: "Email", cell: (r) => r.email },
-    { label: "Grade", cell: (r) => r.grade },
-    { label: "Enquiries", right: true, cell: (r) => r.enquiries },
-    { label: "Quotations", right: true, cell: (r) => r.quotations },
-    { label: "Orders won", right: true, cell: (r) => r.orders_won },
-    { label: "Last contact", cell: (r) => day(r.last_contact) },
+    { key: "client_name", label: "Client", cell: (r) => <span className="font-semibold">{r.client_name}</span>, nowrap: false },
+    { key: "email", label: "Email", cell: (r) => r.email },
+    { key: "grade", label: "Grade", cell: (r) => r.grade },
+    { key: "enquiries", kind: "number", label: "Enquiries", right: true, cell: (r) => r.enquiries },
+    { key: "quotations", kind: "number", label: "Quotations", right: true, cell: (r) => r.quotations },
+    { key: "orders_won", kind: "number", label: "Orders won", right: true, cell: (r) => r.orders_won },
+    { key: "last_contact", kind: "date", label: "Last contact", cell: (r) => day(r.last_contact) },
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]}
@@ -37,7 +37,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         <ParamSelect name="grade" label="Grade" value={p.grade} options={[{ value: "all", label: "All" }, { value: "A", label: "A" }, { value: "B", label: "B" }, { value: "C", label: "C" }]} /></>}>
       <p className="-mt-3 mb-5 text-[0.88rem] text-muted">Grades are as set in the Email Tracker. Almost every client is still graded C, so the grade says little yet.</p>
       <Card title="Clients">
-        <PayTable cols={cols} rows={d.rows} />
+        <PayTable list="mail-clients" cols={cols} rows={d.rows} />
         <ListFooter total={d.total} page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} format={(v) => String(v)} />
       </Card>
     </FilterShell>
