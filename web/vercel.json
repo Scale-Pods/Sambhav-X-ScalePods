@@ -4,9 +4,9 @@
     "bom1"
   ],
   "crons": [
-    {
-      "path": "/api/mail/cron",
-      "schedule": "*/15 * * * *"
-    }
+    { "path": "/api/mail/cron", "schedule": "*/15 * * * *" },
+    { "path": "/api/mail/cron/archive", "schedule": "5-59/15 * * * *" },
+    { "path": "/api/mail/cron/process", "schedule": "10-59/15 * * * *" },
+    { "path": "/api/mail/cron/daily", "schedule": "30 0 * * *" }
   ]
 }
