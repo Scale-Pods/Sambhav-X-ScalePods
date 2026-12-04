@@ -48,7 +48,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                   <>
                     <p className="text-[0.88rem] text-muted">Dispatch mails: subject with &ldquo;{i.subject_filter}&rdquo;{i.sender_filter ? ` from ${i.sender_filter}` : ""}. Last looked {when(s.last_synced_at)}.</p>
                     {i.last_error && <p className="text-[0.88rem] text-bad">{i.last_error}</p>}
-                    {c && <p className="text-[0.88rem] text-muted">Copy in the database: {c.done ? "history complete back to Jan 2012" : c.oldest ? `history copied back to ${c.oldest}, still going` : "history not started"}; {c.stored.toLocaleString("en-IN")} mails checked against Gmail{c.short > 0 ? `, ${c.short} missing` : ""}.</p>}
+                    {c && <p className="text-[0.88rem] text-muted">{process.env.MAIL_BACKFILL === "on" ? "" : "Older mail is paused; new mail is still copied. "}Copy in the database: {c.done ? "history complete back to Jan 2012" : c.oldest ? `history copied back to ${c.oldest}` : "older mail only partly copied or not started"}; {c.stored.toLocaleString("en-IN")} mails checked against Gmail{c.short > 0 ? `, ${c.short} missing` : ""}.</p>}
                     {c?.error && <p className="text-[0.88rem] text-bad">{c.error}</p>}
                     {admin && <MailboxButtons mailboxId={s.id as string} />}
                   </>

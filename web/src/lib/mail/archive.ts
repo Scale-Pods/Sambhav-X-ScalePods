@@ -186,7 +186,8 @@ export async function archiveAll(budgetMs = 230_000): Promise<ArchiveResult[]> {
       await serviceQuery(`update public.mailboxes set archive_error = null where id = $1`, [box.id]);
     } catch (e) { await fail(i, e); }
   }
-  const pending = boxes.map((_, i) => i).filter((i) => !boxes[i].backfill_done && !results[i].error);
+  // older mail is fetched only when asked for: a large mailbox can outgrow the database and file storage
+  const pending = process.env.MAIL_BACKFILL === "on" ? boxes.map((_, i) => i).filter((i) => !boxes[i].backfill_done && !results[i].error) : [];
   for (const [n, i] of pending.entries()) {
     try {
       const r = await backfill(boxes[i], tokens[i]!, Date.now() + Math.max(0, end - Date.now()) / (pending.length - n));

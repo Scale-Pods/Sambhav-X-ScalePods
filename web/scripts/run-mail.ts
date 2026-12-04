@@ -13,6 +13,7 @@ async function main() {
   const need = ["DATABASE_URL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MAIL_TOKEN_KEY", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", ...(ai ? ["ANTHROPIC_API_KEY"] : [])].filter((k) => !process.env[k]);
   if (need.length) throw new Error(`Missing in web/.env.local: ${need.join(", ")}`);
   process.env.MAIL_ONLY_ADDRESS = address;
+  process.env.MAIL_BACKFILL = "on"; // running this by hand means: fetch the history
   const ids = (await archiveBoxes()).map((b) => b.id);
   if (ids.length !== 1) throw new Error(`${address} is not a connected mailbox this app handles`);
 
