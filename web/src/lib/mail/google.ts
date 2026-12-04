@@ -48,7 +48,12 @@ export async function gmail<T>(token: string, path: string, params: Record<strin
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) for (const x of Array.isArray(v) ? v : [v]) qs.append(k, x); // a list is sent as the same name repeated, as Gmail wants
   const r = await fetch(`${API}${path}?${qs}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-  if (!r.ok) throw new Error(`Gmail said ${r.status} for ${path.split("/").slice(0, 2).join("/")}`);
+  if (!r.ok) {
+    // Google's short reason ("rateLimitExceeded", "insufficientPermissions"...) tells a speed limit from a missing permission
+    const why = ((await r.json().catch(() => null)) as { error?: { status?: string; errors?: { reason?: string }[] } } | null)?.error;
+    const reason = why?.errors?.[0]?.reason ?? why?.status;
+    throw new Error(`Gmail said ${r.status} for ${path.split("/").slice(0, 2).join("/")}${reason ? ` (${reason})` : ""}`);
+  }
   return (await r.json()) as T;
 }
 

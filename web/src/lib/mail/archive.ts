@@ -13,19 +13,27 @@ import { archiveBoxes, type ArchiveBox } from "./scope";
 // Running again is always safe. A run stops at its time limit and the next one carries on.
 
 const HISTORY_FROM = "2012-01";
-const PARALLEL = 5;
+const PARALLEL = 3;
+const GAP_MS = 250; // between two Gmail calls: Gmail limits how much one mailbox may be read per minute
+const WAITS_MS = [2_000, 5_000, 10_000, 20_000]; // after a refusal
 const MAX_ATTACHMENT = 25 * 1024 * 1024;
 const BUCKET = "email-attachments";
 
 export type ArchiveResult = { address: string; stored: number; month?: string; backfillDone?: boolean; error?: string };
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let nextSlot = 0;
+
 async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
+  for (let attempt = 0; ; attempt++) {
+    const at = Math.max(Date.now(), nextSlot);
+    nextSlot = at + GAP_MS;
+    await sleep(at - Date.now());
     try {
       return await fn();
     } catch (e) {
-      if (attempt >= 5 || !(e instanceof Error) || !/said (403|429|5\d\d)|fetch failed/.test(e.message)) throw e;
-      await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
+      if (attempt >= WAITS_MS.length || !(e instanceof Error) || !/said (403|429|5\d\d)|fetch failed/.test(e.message) || /insufficientPermissions|PERMISSION_DENIED/.test(e.message)) throw e;
+      await sleep(WAITS_MS[attempt]);
     }
   }
 }
