@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { serviceQuery } from "../db";
+import { readThread } from "./read";
 
 // The n8n flows that work on mail already in the database. Every function takes the mailbox ids it may touch.
 //   finalizeThreads  <- the SQL steps of "Live mail" (thread dates, register senders, label by rule, skip non-business)
@@ -89,7 +90,7 @@ export async function finalizeThreads(boxIds: string[]): Promise<number> {
 // ---------------------------------------------------------------- the AI steps
 const SMALL = () => process.env.MAIL_SMALL_MODEL || "claude-haiku-5-5";
 const OUTCOME = () => process.env.MAIL_OUTCOME_MODEL || "claude-sonnet-5-5";
-const sinceDays = () => Number(process.env.MAIL_AI_SINCE_DAYS || 365); // older history is stored but not sent to the AI
+const sinceDays = () => Number(process.env.MAIL_AI_SINCE_DAYS || 6000); // reaches back past the oldest mail (2014), newest first; set lower to spend less
 
 async function ask(model: string, system: string, user: string, maxTokens: number): Promise<string> {
   const r = await new Anthropic({ maxRetries: 2, timeout: 60_000 }).messages.create({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] });
@@ -112,13 +113,12 @@ const files = (m: Msg) => (m.attachments ?? []).map((a) => a.filename).filter(Bo
 const line = (m: Msg, chars: number) =>
   `[${m.direction.toUpperCase()} ${m.sent_at.toISOString().slice(0, 10)} ${m.from_email}]${files(m) ? ` (attachments: ${files(m)})` : ""}\n${cutSignature(cutQuoted(m.body_text || m.snippet || "")).slice(0, chars)}`;
 
-async function threadMessages(ids: string[]): Promise<Map<string, Msg[]>> {
-  const rows = await serviceQuery<Msg>(
-    `select m.thread_id, t.subject, m.direction, m.from_email, m.to_addresses, m.sent_at, m.body_text, m.snippet, m.attachments
-       from public.mail_messages m join public.mail_threads t on t.id = m.thread_id where m.thread_id = any($1::uuid[]) order by m.thread_id, m.sent_at`, [ids]);
-  const by = new Map<string, Msg[]>();
-  for (const r of rows) by.set(r.thread_id, [...(by.get(r.thread_id) ?? []), r]);
-  return by;
+/** The messages of one conversation, read from Gmail now (their text is not in the database). */
+async function threadMessages(threadId: string): Promise<Msg[]> {
+  return (await readThread(threadId)).map((m) => ({
+    thread_id: threadId, subject: m.subject, direction: m.direction, from_email: m.from, to_addresses: m.to, sent_at: new Date(m.sentAt),
+    body_text: m.bodyText, snippet: m.snippet, attachments: m.files.map((f) => ({ filename: f.filename })),
+  }));
 }
 const transcript = (msgs: Msg[], chars: number) =>
   `Subject: ${msgs[0].subject}\n\n` + (msgs.length > 10 ? [...msgs.slice(0, 2), ...msgs.slice(-8)] : msgs).map((m) => line(m, chars)).join("\n---\n");
@@ -153,8 +153,10 @@ Sender domains owned by our own company (treat as internal, never spam): sambhav
   return ok.length;
 }
 
+const items = (v: unknown) => JSON.stringify(Array.isArray(v) ? v.slice(0, 20) : []);
+
 const CATEGORIES = ["customer_inquiry", "customer_order_ops", "supplier_vendor", "internal", "advertising_newsletter", "system_notification", "spam_cold_outreach", "personal_other"];
-const CATEGORY_PROMPT = `You classify one email thread for a steel and pipe trading company. Each message is tagged IN (received by us) or OUT (sent by us), with a date and sender. Categories: - customer_inquiry: someone asking us for a price, quote or material, or discussing a quotation we sent - customer_order_ops: order, PO, proforma, dispatch, payment, delivery or documents for an existing order - supplier_vendor: we are buying from them (mills, traders, transport, services) - internal: only our own staff talking to each other - advertising_newsletter: promotions, newsletters, mass mail - system_notification: automatic mail from banks, tax portals, couriers, software, portals - spam_cold_outreach: unsolicited sales pitches, scams - personal_other: personal or anything that fits none of the above. Rule: if they ask us for a price or quote, it is customer_inquiry. If we ask them for a price, it is supplier_vendor. Return ONLY JSON, no other text, no markdown: {"category":"<one category>","confidence":<number from 0 to 1>,"reason":"<under 12 words>"}${GUARD}`;
+const CATEGORY_PROMPT = `You classify one email thread for a steel and pipe trading company. Each message is tagged IN (received by us) or OUT (sent by us), with a date and sender. Categories: - customer_inquiry: someone asking us for a price, quote or material, or discussing a quotation we sent - customer_order_ops: order, PO, proforma, dispatch, payment, delivery or documents for an existing order - supplier_vendor: we are buying from them (mills, traders, transport, services) - internal: only our own staff talking to each other - advertising_newsletter: promotions, newsletters, mass mail - system_notification: automatic mail from banks, tax portals, couriers, software, portals - spam_cold_outreach: unsolicited sales pitches, scams - personal_other: personal or anything that fits none of the above. Rule: if they ask us for a price or quote, it is customer_inquiry. If we ask them for a price, it is supplier_vendor. Also list the materials: for customer_inquiry and customer_order_ops only, each item asked for or quoted (at most 20), with grade, size, quantity and unit when stated, and the rate we quoted if stated; never invent a value, leave it "". Use [] for every other category or when no item is written in the text. Return ONLY JSON, no other text, no markdown: {"category":"<one category>","confidence":<number from 0 to 1>,"reason":"<under 12 words>","materials":[{"item":"","grade":"","size":"","qty":"","unit":"","rate":""}]}${GUARD}`;
 
 export async function findCategories(boxIds: string[], deadline: number): Promise<number> {
   await serviceQuery(`update public.mail_threads set classify_status = 'pending' where mailbox_id = any($1::uuid[]) and classify_status = 'processing' and classify_claimed_at < now() - interval '1 hour'`, [boxIds]);
@@ -163,20 +165,22 @@ export async function findCategories(boxIds: string[], deadline: number): Promis
        select id from public.mail_threads where classify_status = 'pending' and mailbox_id = any($1::uuid[]) and last_message_at > now() - $2 * interval '1 day'
         order by last_message_at desc limit 20 for update skip locked) returning id`, [boxIds, sinceDays()])).map((r) => r.id);
   let done = 0;
-  for (const [id, msgs] of await threadMessages(ids)) {
+  for (const id of ids) {
     if (Date.now() > deadline) break; // the rest are released after an hour
     try {
-      const j = JSON.parse(await ask(SMALL(), CATEGORY_PROMPT, transcript(msgs, 1500), 200));
+      const msgs = await threadMessages(id);
+      const j = JSON.parse(await ask(SMALL(), CATEGORY_PROMPT, transcript(msgs, 2500), 1800));
       if (!CATEGORIES.includes(j.category)) throw new Error("bad category: " + j.category);
       const confidence = Math.max(0, Math.min(1, Number(j.confidence) || 0));
       await serviceQuery(
         `with c as (
-           insert into public.thread_classification (thread_id, is_business, model, prompt_version, confidence, needs_review, reason)
-           values ($1::uuid, $4::boolean, 'haiku-category', 'cat-v1', $3::numeric, $3::numeric < 0.7, $5::text)
+           insert into public.thread_classification (thread_id, is_business, model, prompt_version, confidence, needs_review, reason, materials)
+           values ($1::uuid, $4::boolean, 'haiku-category', 'cat-v2', $3::numeric, $3::numeric < 0.7, $5::text, $6::jsonb)
            on conflict (thread_id) do update set is_business = excluded.is_business, confidence = excluded.confidence, needs_review = excluded.needs_review,
-             model = excluded.model, prompt_version = excluded.prompt_version, reason = excluded.reason, classified_at = now())
+             model = excluded.model, prompt_version = excluded.prompt_version, reason = excluded.reason, classified_at = now(),
+             materials = case when excluded.materials <> '[]'::jsonb then excluded.materials else public.thread_classification.materials end)
          update public.mail_threads set category = $2::thread_category, classify_status = 'done' where id = $1::uuid`,
-        [id, j.category, confidence, ["customer_inquiry", "customer_order_ops", "supplier_vendor"].includes(j.category), String(j.reason || "").slice(0, 100)]);
+        [id, j.category, confidence, ["customer_inquiry", "customer_order_ops", "supplier_vendor"].includes(j.category), String(j.reason || "").slice(0, 100), items(j.materials)]);
       done++;
     } catch (e) {
       await serviceQuery(`update public.mail_threads set classify_status = 'error', classify_error = $2 where id = $1::uuid`, [id, message(e)]);
@@ -194,9 +198,10 @@ export async function findOutcomes(boxIds: string[], deadline: number): Promise<
        select id from public.mail_threads where outcome_status = 'pending' and mailbox_id = any($1::uuid[]) and last_message_at > now() - $2 * interval '1 day'
         order by last_message_at desc limit 20 for update skip locked) returning id`, [boxIds, sinceDays()])).map((r) => r.id);
   let done = 0;
-  for (const [id, msgs] of await threadMessages(ids)) {
+  for (const id of ids) {
     if (Date.now() > deadline) break;
     try {
+      const msgs = await threadMessages(id);
       const last = msgs[msgs.length - 1];
       const age = Math.floor((Date.now() - last.sent_at.getTime()) / 86_400_000);
       const firstOut = msgs.findIndex((m) => m.direction === "out");
@@ -212,13 +217,13 @@ export async function findOutcomes(boxIds: string[], deadline: number): Promise<
            insert into public.thread_classification (thread_id, outcome, competitor, competitor_rate, materials, evidence, outcome_confidence, needs_review, outcome_model, outcome_prompt_version)
            values ($1::uuid, $2, $3, $4, $5::jsonb, $6, $7::numeric, $8::boolean, $9, 'out-v1')
            on conflict (thread_id) do update set outcome = excluded.outcome, competitor = excluded.competitor, competitor_rate = excluded.competitor_rate,
-             materials = excluded.materials, evidence = excluded.evidence, outcome_confidence = excluded.outcome_confidence,
+             materials = case when excluded.materials <> '[]'::jsonb then excluded.materials else public.thread_classification.materials end, evidence = excluded.evidence, outcome_confidence = excluded.outcome_confidence,
              needs_review = public.thread_classification.needs_review or excluded.needs_review, outcome_model = excluded.outcome_model,
              outcome_prompt_version = excluded.outcome_prompt_version, classified_at = now()
            where public.thread_classification.manual_override = false)
          update public.mail_threads set outcome_status = 'done' where id = $1::uuid`,
         [id, j.outcome, j.competitor ? String(j.competitor).slice(0, 200) : null, j.competitor_rate ? String(j.competitor_rate).slice(0, 100) : null,
-         JSON.stringify(Array.isArray(j.materials) ? j.materials.slice(0, 20) : []), String(j.evidence || "").slice(0, 300), confidence, confidence < 0.7 || j.outcome === "unclear", j.model]);
+         items(j.materials), String(j.evidence || "").slice(0, 300), confidence, confidence < 0.7 || j.outcome === "unclear", j.model]);
       done++;
     } catch (e) {
       await serviceQuery(`update public.mail_threads set outcome_status = 'error', outcome_error = $2 where id = $1::uuid`, [id, message(e)]);
@@ -239,10 +244,10 @@ export async function enrichClients(boxIds: string[], deadline: number): Promise
   for (const p of parties) {
     if (Date.now() > deadline) break;
     try {
-      const msgs = await serviceQuery<Msg>(
-        `select t.id thread_id, t.subject, m.direction, m.from_email, m.to_addresses, m.sent_at, m.body_text, m.snippet, m.attachments
-           from public.mail_threads t join public.mail_messages m on m.thread_id = t.id where t.party_id = $1 and t.mailbox_id = any($2::uuid[])
-          order by (m.direction = 'in') desc, m.sent_at desc limit 4`, [p.id, boxIds]);
+      const latest = await serviceQuery<{ id: string }>(
+        `select id from public.mail_threads where party_id = $1 and mailbox_id = any($2::uuid[]) order by (last_inbound_at is not null) desc, last_message_at desc limit 2`, [p.id, boxIds]);
+      const msgs = (await Promise.all(latest.map((t) => threadMessages(t.id)))).flat()
+        .sort((a, b) => Number(b.direction === "in") - Number(a.direction === "in") || b.sent_at.getTime() - a.sent_at.getTime()).slice(0, 4);
       const text = msgs.map((m) => {
         const body = cutQuoted(m.body_text || "");
         return `[${m.direction.toUpperCase()} ${m.sent_at.toISOString().slice(0, 10)} ${m.from_email}]\nTo: ${(m.to_addresses ?? []).join(", ")}\nSubject: ${m.subject}${files(m) ? `\nAttachments: ${files(m)}` : ""}\n${body.length > 900 ? `${body.slice(0, 200)}\n...\n${body.slice(-700)}` : body}`;
@@ -313,7 +318,7 @@ export async function queueOutcomes(boxIds: string[]): Promise<number> {
         and not exists (select 1 from public.thread_classification c where c.thread_id = t.id and c.manual_override)
         and (t.quote_no is not null or t.subject ~* '(quot|offer|proforma)'
              or exists (select 1 from public.mail_messages m where m.thread_id = t.id and m.direction = 'out'
-                          and (m.attachments::text ~* '(quot|offer|proforma)' or m.body_text ~* '(quotation|our offer|best rate|price list)')))
+                          and (m.attachments::text ~* '(quot|offer|proforma)' or m.message_headers ? 'x-quote-hint')))
       returning t.id`, [boxIds])).length;
 }
 

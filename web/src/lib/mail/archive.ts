@@ -2,52 +2,21 @@ import "server-only";
 import { serviceQuery } from "../db";
 import { unseal } from "./crypto";
 import { accessToken, gmail, type Message } from "./google";
-import { clean, parseMail, storageName } from "./parse";
+import { clean, parseMail } from "./parse";
 import { finalizeThreads } from "./pipeline";
+import { withRetry } from "./read";
 import { archiveBoxes, type ArchiveBox } from "./scope";
 
-// Copies the mail of the connected mailboxes into Supabase. Replaces two n8n flows:
+// Records which mail the connected mailboxes hold: sender, recipients, date, subject, Gmail ids and attachment names. Replaces two n8n flows:
 //   "Live mail"           -> syncNew():  what arrived since the last round
-//   "Email fetching flow" -> backfill(): everything back to January 2012, one month at a time, newest first
-// A message is written in one statement together with its attachment rows, after its files are uploaded, so "it is in mail_messages" means it is complete.
+//   "Email fetching flow" -> backfill(): everything back to January 2012, one month at a time, newest first (only when MAIL_BACKFILL=on)
+// The text of a mail and its files are NOT stored: they stay in Gmail and are read from there when needed (read.ts).
 // Running again is always safe. A run stops at its time limit and the next one carries on.
 
 const HISTORY_FROM = "2012-01";
 const PARALLEL = 3;
-const GAP_MS = 250; // between two Gmail calls: Gmail limits how much one mailbox may be read per minute
-const WAITS_MS = [2_000, 5_000, 10_000, 20_000]; // after a refusal
-const MAX_ATTACHMENT = 25 * 1024 * 1024;
-const BUCKET = "email-attachments";
 
 export type ArchiveResult = { address: string; stored: number; month?: string; backfillDone?: boolean; error?: string };
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-let nextSlot = 0;
-
-async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    const at = Math.max(Date.now(), nextSlot);
-    nextSlot = at + GAP_MS;
-    await sleep(at - Date.now());
-    try {
-      return await fn();
-    } catch (e) {
-      if (attempt >= WAITS_MS.length || !(e instanceof Error) || !/said (403|429|5\d\d)|fetch failed/.test(e.message) || /insufficientPermissions|PERMISSION_DENIED/.test(e.message)) throw e;
-      await sleep(WAITS_MS[attempt]);
-    }
-  }
-}
-
-const attachmentsOn = () => process.env.MAIL_ATTACHMENTS !== "off";
-
-async function upload(path: string, mime: string, bytes: Buffer): Promise<void> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set (set it, or set MAIL_ATTACHMENTS=off to copy mail without files)");
-  const r = await fetch(`${url}/storage/v1/object/${BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`, {
-    method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": mime, "x-upsert": "true" }, body: new Uint8Array(bytes), cache: "no-store",
-  });
-  if (!r.ok) throw new Error(`Storage said ${r.status} for an attachment: ${(await r.text()).slice(0, 150)}`);
-}
 
 async function storeMessage(box: ArchiveBox, token: string, id: string): Promise<boolean> {
   let m: Message & { labelIds?: string[]; snippet?: string };
@@ -58,38 +27,20 @@ async function storeMessage(box: ArchiveBox, token: string, id: string): Promise
     throw e;
   }
   if (m.labelIds?.some((l) => l === "DRAFT" || l === "CHAT")) return false;
-  const bytesOf = async (attachmentId: string) => (await withRetry(() => gmail<{ data?: string }>(token, `/messages/${id}/attachments/${attachmentId}`))).data ?? "";
-  const p = await parseMail(m, box.address, bytesOf);
-
-  const meta: { filename: string; mime_type: string; file_size: number; skipped?: string }[] = [];
-  const rows: { filename: string; mime_type: string; file_size: number; storage_path: string }[] = [];
-  for (const [i, f] of p.files.entries()) {
-    const item = { filename: f.filename, mime_type: f.mime, file_size: f.size };
-    if (!attachmentsOn()) { meta.push({ ...item, skipped: "attachments are switched off" }); continue; }
-    if (f.size > MAX_ATTACHMENT) { meta.push({ ...item, skipped: "larger than 25 MB" }); continue; }
-    const data = f.data ?? (f.attachmentId ? await bytesOf(f.attachmentId) : "");
-    const path = `${box.id}/${p.gmailMessageId}/attachment_${i}-${storageName(f.filename)}`;
-    await upload(path, f.mime, Buffer.from(data, "base64url"));
-    meta.push(item);
-    rows.push({ ...item, storage_path: path });
-  }
+  const p = await parseMail(m, box.address, async (a) => (await withRetry(() => gmail<{ data?: string }>(token, `/messages/${id}/attachments/${a}`))).data ?? "");
+  const files = p.files.map((f) => ({ filename: clean(f.filename), mime_type: f.mime, file_size: f.size }));
 
   await serviceQuery(
     `with thr as (
        insert into public.mail_threads (mailbox_id, gmail_thread_id, subject, classify_status) values ($1::uuid, $2, $3, 'pending')
        on conflict (mailbox_id, gmail_thread_id) do update set subject = coalesce(public.mail_threads.subject, excluded.subject)
-       returning id),
-     msg as (
-       insert into public.mail_messages (thread_id, gmail_message_id, direction, from_address, to_addresses, cc_addresses, sent_at, snippet, body_text, message_headers, has_attachments, attachments)
-       select thr.id, $4, $5::mail_direction, $6, array(select jsonb_array_elements_text($7::jsonb)), array(select jsonb_array_elements_text($8::jsonb)),
-              $9::timestamptz, $10, $11, $12::jsonb, $13::boolean, $14::jsonb from thr
-       on conflict (thread_id, gmail_message_id) do nothing returning id)
-     insert into public.mail_attachments (message_id, filename, mime_type, file_size, storage_bucket, storage_path)
-     select msg.id, a.filename, a.mime_type, a.file_size, '${BUCKET}', a.storage_path
-       from msg, jsonb_to_recordset($15::jsonb) as a(filename text, mime_type text, file_size bigint, storage_path text)
-     on conflict (storage_bucket, storage_path) do nothing`,
-    [box.id, p.gmailThreadId, p.subject, p.gmailMessageId, p.direction, p.from, JSON.stringify(p.to), JSON.stringify(p.cc), p.sentAt, p.snippet,
-     p.bodyText, JSON.stringify(p.headers), p.files.length > 0, JSON.stringify(meta), JSON.stringify(rows.map((r) => ({ ...r, filename: clean(r.filename) })))],
+       returning id)
+     insert into public.mail_messages (thread_id, gmail_message_id, direction, from_address, to_addresses, cc_addresses, sent_at, message_headers, has_attachments, attachments)
+     select thr.id, $4, $5::mail_direction, $6, array(select jsonb_array_elements_text($7::jsonb)), array(select jsonb_array_elements_text($8::jsonb)),
+            $9::timestamptz, $10::jsonb, $11::boolean, $12::jsonb from thr
+     on conflict (thread_id, gmail_message_id) do nothing`,
+    [box.id, p.gmailThreadId, p.subject, p.gmailMessageId, p.direction, p.from, JSON.stringify(p.to), JSON.stringify(p.cc), p.sentAt,
+     JSON.stringify(p.headers), files.length > 0, JSON.stringify(files)],
   );
   return true;
 }
@@ -186,7 +137,7 @@ export async function archiveAll(budgetMs = 230_000): Promise<ArchiveResult[]> {
       await serviceQuery(`update public.mailboxes set archive_error = null where id = $1`, [box.id]);
     } catch (e) { await fail(i, e); }
   }
-  // older mail is fetched only when asked for: a large mailbox can outgrow the database and file storage
+  // older mail is fetched only when asked for: a large mailbox can outgrow the database
   const pending = process.env.MAIL_BACKFILL === "on" ? boxes.map((_, i) => i).filter((i) => !boxes[i].backfill_done && !results[i].error) : [];
   for (const [n, i] of pending.entries()) {
     try {

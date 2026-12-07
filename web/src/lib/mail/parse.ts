@@ -72,12 +72,15 @@ export async function parseMail(m: Message & { snippet?: string }, ownAddress: s
   const from = addresses(headerOf(m.payload, "from"))[0] ?? null;
   const headers: Record<string, string> = {};
   for (const h of m.payload.headers ?? []) if (KEEP_HEADERS.includes(h.name.toLowerCase())) headers[h.name.toLowerCase()] = clean(h.value, 500);
+  const direction = from === ownAddress.toLowerCase() ? "out" : "in"; // "out" only when the sender is the mailbox itself, whatever Gmail's labels say
+  // the text is not kept, so what the outcome queue looks for in it is noted now
+  if (direction === "out" && /(quotation|our offer|best rate|price list)/i.test(body)) headers["x-quote-hint"] = "1";
   const sent = Number(m.internalDate) || Date.parse(headerOf(m.payload, "date")) || 0;
   return {
     gmailMessageId: m.id,
     gmailThreadId: m.threadId || m.id,
     subject,
-    direction: from === ownAddress.toLowerCase() ? "out" : "in", // "out" only when the sender is the mailbox itself, whatever Gmail's labels say
+    direction,
     from,
     to: addresses(headerOf(m.payload, "to")),
     cc: addresses(headerOf(m.payload, "cc")),
@@ -88,6 +91,3 @@ export async function parseMail(m: Message & { snippet?: string }, ownAddress: s
     files: w.files,
   };
 }
-
-/** A name Supabase Storage accepts as part of a path. */
-export const storageName = (name: string) => name.normalize("NFKD").replace(/[^A-Za-z0-9._ ()-]+/g, "_").slice(-150) || "file";

@@ -48,7 +48,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                   <>
                     <p className="text-[0.88rem] text-muted">Dispatch mails: subject with &ldquo;{i.subject_filter}&rdquo;{i.sender_filter ? ` from ${i.sender_filter}` : ""}. Last looked {when(s.last_synced_at)}.</p>
                     {i.last_error && <p className="text-[0.88rem] text-bad">{i.last_error}</p>}
-                    {c && <p className="text-[0.88rem] text-muted">{process.env.MAIL_BACKFILL === "on" ? "" : "Older mail is paused; new mail is still copied. "}Copy in the database: {c.done ? "history complete back to Jan 2012" : c.oldest ? `history copied back to ${c.oldest}` : "older mail only partly copied or not started"}; {c.stored.toLocaleString("en-IN")} mails checked against Gmail{c.short > 0 ? `, ${c.short} missing` : ""}.</p>}
+                    {c && <p className="text-[0.88rem] text-muted">{process.env.MAIL_BACKFILL === "on" ? "" : "Older mail is paused; new mail is still copied. "}Mail record: {c.done ? "history complete back to Jan 2012" : c.oldest ? `history copied back to ${c.oldest}` : "older mail only partly copied or not started"}; {c.stored.toLocaleString("en-IN")} mails checked against Gmail{c.short > 0 ? `, ${c.short} missing` : ""}.</p>}
                     {c?.error && <p className="text-[0.88rem] text-bad">{c.error}</p>}
                     {admin && <MailboxButtons mailboxId={s.id as string} />}
                   </>
@@ -59,7 +59,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
           })}
         </ul>
       </Card>
-      <p className="text-[0.85rem] text-muted">Mail of the connected mailboxes is copied into the app&apos;s database; stock suggestions come only from the mill&apos;s dispatch mails. The Mailbox tab shows the whole mailbox live and lets staff reply, write drafts and organise mail; only an approver, administrator or owner can send. The app never deletes mail for good. A mailbox connected before this upgrade can only be read until an administrator connects it again (Add mailbox, with the same address). Everything shown here is open to every staff login.</p>
+      <p className="text-[0.85rem] text-muted">Who wrote to whom, when and with what subject is recorded for the trackers (the mail text and files stay in Gmail); stock suggestions come only from the mill&apos;s dispatch mails. The Mailbox tab shows the whole mailbox live and lets staff reply, write drafts and organise mail; only an approver, administrator or owner can send. The app never deletes mail for good. A mailbox connected before this upgrade can only be read until an administrator connects it again (Add mailbox, with the same address). Everything shown here is open to every staff login.</p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // Checks the Gmail message reader on made-up messages:  npx tsx scripts/check-mail-parse.ts
-import { addresses, parseMail, storageName } from "../src/lib/mail/parse";
+import { addresses, parseMail } from "../src/lib/mail/parse";
 
 let bad = 0;
 const check = (name: string, ok: boolean) => { if (!ok) bad++; console.log(`${ok ? "ok  " : "FAIL"} ${name}`); };
@@ -21,6 +21,7 @@ const b = (s: string, enc: BufferEncoding = "utf8") => Buffer.from(s, enc).toStr
   check("attachment and kept header", m.files[0]?.filename === "quote.pdf" && m.headers["list-id"] === "l");
   const big = await parseMail({ id: "m2", threadId: "t2", payload: { mimeType: "text/plain", body: { attachmentId: "z" }, headers: [] } }, "box@example.com", async () => b("large body"));
   check("large body fetched separately", big.bodyText === "large body" && big.direction === "in");
-  check("storage name is safe", /^[A-Za-z0-9._ ()-]+$/.test(storageName("../भ #1?.pdf")) && !storageName("a/b").includes("/"));
+  const q = await parseMail({ id: "m3", threadId: "t3", payload: { mimeType: "text/plain", body: { data: b("Please find our quotation") }, headers: [{ name: "From", value: "box@example.com" }] } }, "box@example.com", async () => "");
+  check("our quotation is noted without keeping the text", q.headers["x-quote-hint"] === "1" && !m.headers["x-quote-hint"]);
   process.exit(bad ? 1 : 0);
 })();
