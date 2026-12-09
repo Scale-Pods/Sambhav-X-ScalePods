@@ -28,7 +28,7 @@ const VIEW_SQL: Record<string, string> = {
 };
 
 // a business conversation: not set aside by the rules, and either read as customer mail or not analysed yet
-const BUSINESS = `t.classify_status <> 'skipped' and (t.category in ('customer_inquiry', 'customer_order_ops') or t.classify_status in ('pending', 'processing', 'error') and t.category <> 'internal')`;
+const BUSINESS = `t.classify_status <> 'skipped' and (t.category in ('customer_inquiry', 'customer_order_ops') or t.classify_status in ('pending', 'processing', 'batched', 'error') and t.category <> 'internal')`;
 const OURS = `lower(mb.address) <> all($1::text[])`;
 const UUID = /^[0-9a-f-]{36}$/i;
 const like = (s: string) => (s.trim() ? `%${s.trim().replace(/[\\%_]/g, (c) => "\\" + c)}%` : null);
@@ -81,7 +81,7 @@ export async function summary() {
             count(t.id) filter (where ${BUSINESS} and t.needs_reply)::int reply,
             count(t.id) filter (where t.lead_status = 'needs_follow_up')::int follow,
             count(t.id) filter (where t.lead_status = 'dead_lead')::int dead,
-            count(t.id) filter (where t.classify_status = 'pending')::int waiting_ai
+            count(t.id) filter (where t.classify_status in ('pending', 'processing', 'batched'))::int waiting_ai
        from public.mailboxes mb join public.mailbox_tokens k on k.mailbox_id = mb.id left join public.mail_threads t on t.mailbox_id = mb.id
       where ${OURS} group by mb.id, mb.address order by mb.address`, [EXCLUDED_ADDRESSES]);
 }

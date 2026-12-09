@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fromScheduler } from "@/lib/cronAuth";
+import { collectBatches, submitBatch } from "@/lib/mail/batch";
 import { enrichClients, finalizeThreads, findCategories, findOutcomes, labelSenders } from "@/lib/mail/pipeline";
 import { archiveBoxes } from "@/lib/mail/scope";
 
@@ -18,5 +19,9 @@ export async function GET(req: NextRequest) {
   const categories = await step(findCategories(ids, deadline));
   const outcomes = await step(findOutcomes(ids, deadline));
   const clients = await step(enrichClients(ids, deadline));
-  return NextResponse.json({ ok: errors.length === 0, threads, senders, categories, outcomes, clients, errors });
+  // older mail, at half price: save what has come back, then send the next lot (categories get the first half of the time left)
+  const collected = await step(collectBatches(deadline));
+  const sentCategories = await step(submitBatch(ids, "category", Date.now() + Math.max(0, deadline - Date.now()) / 2));
+  const sentOutcomes = await step(submitBatch(ids, "outcome", deadline));
+  return NextResponse.json({ ok: errors.length === 0, threads, senders, categories, outcomes, clients, collected, sentCategories, sentOutcomes, errors });
 }
