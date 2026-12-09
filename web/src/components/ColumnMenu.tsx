@@ -33,10 +33,10 @@ export function ColumnMenu({ col, label, kind = "text", list, values: given, rig
   // close on a click elsewhere or Escape
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const away = (e: Event) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+    document.addEventListener("mousedown", away); document.addEventListener("touchstart", away, { passive: true }); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("touchstart", away); document.removeEventListener("keydown", esc); };
   }, [open]);
 
   function openMenu() {
@@ -72,19 +72,19 @@ export function ColumnMenu({ col, label, kind = "text", list, values: given, rig
   };
   const label_ = (v: string) => (v === BLANK ? "(blank)" : kind === "date" && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(v.slice(0, 10) + "T00:00:00Z").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : v);
   const active = isActive(mine);
-  const field = "w-full rounded border border-line bg-field px-2 py-1 text-[0.82rem]";
+  const field = "w-full rounded border border-line bg-field px-2 py-1 text-[0.82rem] max-sm:py-2";
 
   return (
     <div ref={box} className={"relative inline-flex " + (right ? "justify-end" : "")}>
       <button type="button" onClick={() => (open ? setOpen(false) : openMenu())} aria-haspopup="dialog" aria-expanded={open}
-        className={"inline-flex items-center gap-1 rounded px-1 -mx-1 text-left hover:bg-line/40 " + (active || sorted ? "text-brand" : "")}>
+        className={"inline-flex items-center gap-1 rounded px-1 -mx-1 text-left hover:bg-line/40 max-sm:min-h-9 " + (active || sorted ? "text-brand" : "")}>
         <span>{label}</span>
         {sorted === "asc" && <ArrowUpNarrowWide className="h-3.5 w-3.5 shrink-0" />}
         {sorted === "desc" && <ArrowDownWideNarrow className="h-3.5 w-3.5 shrink-0" />}
         {active ? <Filter className="h-3.5 w-3.5 shrink-0 fill-current" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" />}
       </button>
       {open && (
-        <div role="dialog" aria-label={`Filter ${label}`} className={"absolute top-full z-40 mt-1 w-72 rounded-lg border border-line bg-card p-3 text-[0.84rem] font-normal normal-case tracking-normal text-ink shadow-lg " + (right ? "right-0" : "left-0")}>
+        <div role="dialog" aria-label={`Filter ${label}`} className={"absolute top-full z-40 mt-1 w-72 rounded-lg border border-line bg-card p-3 text-[0.84rem] font-normal normal-case tracking-normal text-ink shadow-lg max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:z-[70] max-sm:mt-0 max-sm:max-h-[85dvh] max-sm:w-auto max-sm:overflow-y-auto max-sm:shadow-[0_0_0_100vmax_rgba(0,0,0,0.45)] " + (right ? "right-0" : "left-0")}>
           <div className="grid grid-cols-2 gap-1.5">
             {(["asc", "desc"] as const).map((d, i) => (
               <button key={d} type="button" onClick={() => go({ sort: sorted === d ? null : { col, desc: d === "desc" } })}

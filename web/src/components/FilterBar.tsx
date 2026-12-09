@@ -47,7 +47,7 @@ function FilterBar({ grades, start, extra, hide }: { grades: string[]; start: (f
   f.grades.forEach((g) => chips.push({ label: g, clear: () => go({ ...f, grades: f.grades.filter((x) => x !== g) }) }));
   if (f.tmin != null || f.tmax != null) chips.push({ label: `${f.tmin ?? 0}–${f.tmax ?? "∞"} mm`, clear: () => go({ ...f, tmin: null, tmax: null }) });
 
-  const seg = (on: boolean) => "px-3 py-1.5 text-[0.85rem] font-medium transition-colors " + (on ? "bg-ink text-surface" : "text-muted hover:text-ink");
+  const seg = (on: boolean) => "px-3 py-1.5 max-sm:py-2.5 text-[0.85rem] font-medium transition-colors " + (on ? "bg-ink text-surface" : "text-muted hover:text-ink");
   return (
     <div className="mb-6 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -90,17 +90,18 @@ function usePopover() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const away = (e: Event) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", away);
+    document.addEventListener("touchstart", away);
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("touchstart", away); document.removeEventListener("keydown", esc); };
   }, [open]);
   return { open, setOpen, ref };
 }
 
-const trigger = "flex items-center gap-2 rounded-md border border-line bg-field px-3 py-1.5 text-[0.85rem] font-medium hover:border-muted/50";
-const panel = "absolute left-0 top-full z-30 mt-1.5 rounded-lg border border-line bg-card p-1.5 shadow-xl";
+const trigger = "flex items-center gap-2 rounded-md border border-line bg-field px-3 py-1.5 max-sm:py-2.5 text-[0.85rem] font-medium hover:border-muted/50";
+const panel = "z-30 rounded-lg border border-line bg-card p-1.5 shadow-xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[80dvh] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:absolute sm:left-0 sm:top-full sm:mt-1.5";
 
 function PeriodPicker({ f, go, today }: { f: Filter; go: (f: Filter) => void; today: string | null }) {
   const { open, setOpen, ref } = usePopover();
@@ -114,10 +115,10 @@ function PeriodPicker({ f, go, today }: { f: Filter; go: (f: Filter) => void; to
         <Calendar className="h-4 w-4 text-muted" /> {periodLabel(f, today)} <ChevronDown className="ml-auto h-4 w-4 text-muted" />
       </button>
       {open && (
-        <div className={panel + " w-72"} role="listbox" aria-label="Period">
+        <div className={panel + " sm:w-72"} role="listbox" aria-label="Period">
           {PRESETS.map((p) => (
             <button key={p.id} type="button" role="option" aria-selected={f.preset === p.id} onClick={() => pick(p.id)}
-              className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-[0.88rem] hover:bg-surface">
+              className="flex w-full items-center justify-between rounded-md px-3 py-2 max-sm:py-2.5 text-left text-[0.88rem] hover:bg-surface">
               {p.label} {f.preset === p.id && <Check className="h-4 w-4 stroke-[3] text-accent" />}
             </button>
           ))}
@@ -149,15 +150,15 @@ function GradePicker({ f, go, grades }: { f: Filter; go: (f: Filter) => void; gr
         <Layers className="h-4 w-4 text-muted" /> {f.grades.length ? `Grades · ${f.grades.length}` : "All grades"} <ChevronDown className="h-4 w-4 text-muted" />
       </button>
       {open && (
-        <div className={panel + " w-80"}>
+        <div className={panel + " sm:w-80"}>
           <div className="relative m-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input autoFocus value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Find a grade" className="w-full rounded-md border border-line bg-field py-1.5 pl-8 pr-2 text-[0.85rem]" />
           </div>
-          <ul className="max-h-72 overflow-y-auto py-1">
+          <ul className="max-h-72 overflow-y-auto py-1 max-sm:max-h-[50dvh]">
             {shown.map((g) => (
               <li key={g}>
-                <button type="button" onClick={() => toggle(g)} aria-pressed={f.grades.includes(g)} className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[0.85rem] hover:bg-surface">
+                <button type="button" onClick={() => toggle(g)} aria-pressed={f.grades.includes(g)} className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 max-sm:py-2.5 text-left text-[0.85rem] hover:bg-surface">
                   <span className={"grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border " + (f.grades.includes(g) ? "border-accent bg-accent text-white" : "border-line bg-field")}>
                     {f.grades.includes(g) && <Check className="h-3 w-3 stroke-[3]" />}
                   </span>
@@ -185,7 +186,7 @@ function ThicknessPicker({ f, go }: { f: Filter; go: (f: Filter) => void }) {
         <Ruler className="h-4 w-4 text-muted" /> {f.tmin != null || f.tmax != null ? `${f.tmin ?? 0}–${f.tmax ?? "∞"} mm` : "Any thickness"} <ChevronDown className="h-4 w-4 text-muted" />
       </button>
       {open && (
-        <form className={panel + " w-60 p-3"} onSubmit={(e) => { e.preventDefault(); apply(); }}>
+        <form className={panel + " p-3 sm:w-60"} onSubmit={(e) => { e.preventDefault(); apply(); }}>
           <p className="mb-2 text-[0.72rem] font-semibold uppercase tracking-wider text-muted">Thickness (mm)</p>
           <div className="grid grid-cols-2 gap-2">
             <input inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="From" className="rounded-md border border-line bg-field px-2 py-1.5 text-[0.85rem]" />

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, FileUp } from "lucide-react";
+import { FileUp } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 
 type Item = { key: string; name: string; state: "waiting" | "uploading" | "reading" | "done" | "duplicate" | "error"; msg?: string };
@@ -17,7 +17,6 @@ export function UploadBox() {
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
-  const cam = useRef<HTMLInputElement>(null);
 
   const patch = (key: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
@@ -68,10 +67,8 @@ export function UploadBox() {
         <p className="max-w-xl text-[0.88rem] text-muted">PDF, JPG, PNG or WebP, up to 25 MB each and 30 at a time. Photos of handwritten orders and WhatsApp screenshots are fine. Nothing becomes a draft until a person confirms it.</p>
         <div className="flex flex-wrap justify-center gap-2">
           <button type="button" onClick={() => pick.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark"><FileUp className="h-4 w-4" />Choose files</button>
-          <button type="button" onClick={() => cam.current?.click()} className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium hover:bg-surface"><Camera className="h-4 w-4" />Take a photo</button>
         </div>
         <input ref={pick} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-        <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       </div>
       {items.length > 0 && (
         <ul className="mt-4 divide-y divide-line rounded-lg border border-line bg-card text-[0.9rem]">

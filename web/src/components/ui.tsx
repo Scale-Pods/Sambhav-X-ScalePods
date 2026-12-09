@@ -5,10 +5,10 @@ import { explain } from "@/lib/glossary";
 
 export function PageHeader({ title, hint, actions, help }: { title: string; hint?: string; actions?: ReactNode; help?: ReactNode }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
       <div>
         <div className="mb-3 h-1 w-10 rounded-full bg-accent" />
-        <h1 className="font-display text-[1.9rem] font-extrabold leading-tight tracking-[-0.02em]">{title}{help && <Info className="!h-5 !w-5 !text-[0.72rem]">{help}</Info>}</h1>
+        <h1 className="font-display text-[1.5rem] font-extrabold leading-tight tracking-[-0.02em] sm:text-[1.9rem]">{title}{help && <Info className="!h-5 !w-5 !text-[0.72rem]">{help}</Info>}</h1>
         {hint && <p className="mt-1.5 max-w-2xl text-[0.97rem] leading-relaxed text-muted">{hint}</p>}
       </div>
       {actions}
@@ -20,7 +20,7 @@ export function Card({ title, aside, children, className = "", help }: { title?:
   return (
     <section className={"rounded-lg border border-line bg-card shadow-[0_1px_2px_rgba(24,34,45,0.04)] " + className}>
       {(title || aside) && (
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5 sm:py-3.5">
           <h2 className="font-display text-[1.02rem] font-bold tracking-[-0.01em]">{title}{help && <Info>{help}</Info>}</h2>
           {aside}
         </div>
@@ -35,9 +35,9 @@ export type Delta = { text: string; tone: "good" | "bad" | "neutral"; up: boolea
 export function Stat({ label, value, unit, sub, tone, delta, info }: { label: string; value: string; unit?: string; sub?: string; tone?: "brand" | "accent"; delta?: Delta; info?: ReactNode }) {
   const dtone = delta?.tone === "good" ? "text-ok" : delta?.tone === "bad" ? "text-bad" : "text-muted";
   return (
-    <div className="rounded-lg border border-line border-l-4 border-l-accent bg-card p-5 shadow-[0_1px_2px_rgba(24,34,45,0.04)]">
+    <div className="rounded-lg border border-line border-l-4 border-l-accent bg-card p-4 shadow-[0_1px_2px_rgba(24,34,45,0.04)] sm:p-5">
       <p className="text-[0.74rem] font-semibold uppercase tracking-[0.1em] text-muted">{label}{info ? <Info>{info}</Info> : explain(label) ? <Info term={label} /> : null}</p>
-      <p className={"mt-2.5 font-display text-[2.1rem] font-extrabold leading-none tracking-[-0.02em] " + (tone === "accent" ? "text-accent" : "")}>
+      <p className={"mt-2.5 font-display text-[1.7rem] font-extrabold leading-none tracking-[-0.02em] sm:text-[2.1rem] " + (tone === "accent" ? "text-accent" : "")}>
         {value}
         {unit && <span className="ml-1.5 font-sans text-base font-medium tracking-normal text-muted">{unit}</span>}
       </p>

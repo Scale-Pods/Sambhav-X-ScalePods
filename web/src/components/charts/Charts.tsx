@@ -168,12 +168,13 @@ export function Heatmap({ grades, thicknesses, cells, unit, hrefs }: {
   return (
     <ChartCard
       title="Where the stock sits"
+      phoneTable
       subtitle={`Stock left by grade and thickness (mm), eight biggest grades, ${uname(unit) === "t" ? "tonnes" : "kg"}`}
       legend={<span className="hidden items-center gap-1 text-[0.72rem] text-muted sm:flex">less {t.seq.map((c) => <span key={c} className="h-2.5 w-4 rounded-[2px]" style={{ background: c }} />)} more</span>}
       table={<SimpleTable head={["Grade", "Thickness (mm)", `Stock (${uname(unit)})`]} rows={Object.entries(cells).map(([k, v]) => { const [g, th] = k.split("|"); return [g, th, full(scale(v, unit), unit === "t" ? 1 : 0)]; })} />}
     >
       {grades.length === 0 ? <Empty /> : (
-        <div className="px-2 pb-1">
+        <div className="overflow-x-auto px-2 pb-1">
           <table className="no-grid w-full border-separate" style={{ borderSpacing: 2 }}>
             <thead>
               <tr><th className="sticky left-0 z-10 bg-card" />{thicknesses.map((x) => <th key={x} className="num px-1 pb-1 text-center text-[0.7rem] font-medium text-muted">{x}</th>)}</tr>

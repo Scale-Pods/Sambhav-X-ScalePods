@@ -51,7 +51,7 @@ export function Info({ term, children, className = "" }: { term?: string; childr
         onMouseEnter={() => { if (hold.current) window.clearTimeout(hold.current); show(); }}
         onMouseLeave={() => { hold.current = window.setTimeout(hide, 120); }}
         onFocus={show} onBlur={hide}
-        className={"ml-1 inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full border border-line bg-card align-middle text-[0.62rem] font-bold normal-case italic leading-none tracking-normal text-muted hover:border-brand hover:text-brand focus-visible:outline-2 " + className}
+        className={"relative ml-1 inline-flex h-4 w-4 shrink-0 cursor-help items-center before:absolute before:-inset-2.5 before:content-[''] sm:before:-inset-1 justify-center rounded-full border border-line bg-card align-middle text-[0.62rem] font-bold normal-case italic leading-none tracking-normal text-muted hover:border-brand hover:text-brand focus-visible:outline-2 " + className}
       >i</button>
       {pos && typeof document !== "undefined" && createPortal(
         <div id={id} role="tooltip" style={{ position: "fixed", top: pos.top, left: pos.left, width, transform: pos.above ? "translateY(-100%)" : undefined, zIndex: 80 }}

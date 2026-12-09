@@ -54,7 +54,7 @@ async function Body({ searchParams }: { searchParams: Promise<Record<string, str
 
       <Card title={s.company?.tally_name ?? "Company"} aside={<Badge tone={state.tone} info="The small program on the Tally PC reports every few minutes. If nothing is heard for a while it shows as not heard from. Usual reasons: the PC is off, the Windows user is logged out, or TallyPrime is closed.">{state.text}</Badge>}>
         <div className="grid gap-6 px-5 py-5 md:grid-cols-[1fr_auto]">
-          <dl className="grid gap-x-8 gap-y-2 text-[0.92rem] sm:grid-cols-2">
+          <dl className="grid min-w-0 gap-x-8 gap-y-2 text-[0.92rem] sm:grid-cols-2 [&>div]:min-w-0 [&_dd]:[overflow-wrap:anywhere]">
             <div><dt className="text-muted">Last message from the Tally PC</dt><dd className="font-medium">{s.connector?.last_message || "none"}{s.connector?.last_version ? ` (program v${s.connector.last_version})` : ""}</dd></div>
             <div><dt className="text-muted">Outstanding bills read</dt><dd className="font-medium">{n(c.receivable_bills)} receivable, {n(c.payable_bills)} payable{c.bills_as_of ? ` as of ${c.bills_as_of}` : ""}</dd></div>
             <div><dt className="text-muted">Last sync run</dt><dd className="font-medium">{s.company?.last_sync_at ? `${when(s.company.last_sync_at)} (${s.company.last_status})` : "none"}</dd></div>

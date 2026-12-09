@@ -133,6 +133,39 @@ main table :is(td, th) { overflow-wrap: anywhere; }
   main table :is(td, th).whitespace-nowrap:not(.num), main table :is(td, th).truncate:not(.num) { white-space: normal; }
 }
 
+/* Phones (below 640px): a plain table with many columns becomes a stack of cards. components/PhoneTables.tsx marks the eligible tables
+   (class pt-cards) and writes each column's name on its cells (data-label). The first column is the card's title; the rest read "name: value". */
+@media (max-width: 639px) {
+  main table.pt-cards { width: 100%; }
+  main table.pt-cards > thead { display: none; }
+  main table.pt-cards > tbody, main table.pt-cards > tfoot { display: block; }
+  main table.pt-cards > tbody > tr, main table.pt-cards > tfoot > tr { display: block; padding: 0.65rem 1rem; border-bottom: 1px solid var(--line); }
+  main table.pt-cards > tbody > tr:last-child { border-bottom: 0; }
+  main table.pt-cards :is(td, th) { display: block; position: relative; padding: 0.15rem 0 0.15rem 40%; border: 0 !important; text-align: left; min-height: 1.35rem; }
+  main table.pt-cards td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 0.2rem; width: 36%; font-size: 0.78rem; line-height: 1.3; color: var(--muted); }
+  main table.pt-cards td:first-child { padding-left: 0; padding-bottom: 0.3rem; font-weight: 600; }
+  main table.pt-cards td:first-child::before { content: none; }
+  main table.pt-cards td:empty { display: none; }
+  main table.pt-cards .num, main table.pt-cards td.text-right { text-align: left; }
+}
+
+/* Phones: buttons, drop-downs and button-like links are at least 36px tall, and the small links inside a card get a taller touch area */
+@media (max-width: 639px) {
+  main :is(button, select, a[class*="rounded"][class*="border"], a[class*="rounded"][class*="bg-"]):not(.cursor-help) { min-height: 2.25rem; }
+  main table.pt-cards td a { padding-block: 0.35rem; }
+}
+
+/* Phones: a table that cannot become cards (a grid with grouped headings, a summary matrix) is packed tighter so all its columns fit the screen */
+@media (max-width: 639px) {
+  main table:not(.pt-cards):not(.no-grid) :is(th, td) { padding: 0.4rem 0.3rem; font-size: 0.74rem; letter-spacing: 0; overflow-wrap: break-word; hyphens: auto; }
+  main table:not(.pt-cards):not(.no-grid) th { font-size: 0.64rem; }
+}
+
+/* Phones and small tablets: text boxes at 16px, so an iPhone does not zoom the page when one is tapped */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea { font-size: 16px; }
+}
+
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;

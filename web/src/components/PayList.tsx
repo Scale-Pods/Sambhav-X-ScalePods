@@ -31,6 +31,14 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
   return (
     <div>
       {menus && <ActiveFilters labels={labels} />}
+      {menus && Object.keys(labels).length > 0 && (
+        <details className={(wide ? "lg:hidden" : "sm:hidden") + " border-b border-line px-4 py-2 text-[0.85rem]"}>
+          <summary className="cursor-pointer select-none py-1 font-semibold text-brand">Filter and sort</summary>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 pb-1 text-[0.8rem] font-semibold uppercase tracking-wider text-muted">
+            {cols.filter((c) => c.key).map((c) => <span key={c.key}>{head(c)}</span>)}
+          </div>
+        </details>
+      )}
       {/* cards below the width where a table of this many columns would have to scroll */}
       <div className={(wide ? "lg:hidden" : "sm:hidden") + " divide-y divide-line"}>
         {rows.length === 0 && <p className="px-5 py-10 text-center text-muted">{empty}</p>}
@@ -75,7 +83,7 @@ export function ListFooter({ total, sum, sumLabel, page, pages, size, hrefFor, e
   const first = total === 0 ? 0 : (page - 1) * size + 1;
   const last = Math.min(total, page * size);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-[0.85rem] text-muted">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-[0.85rem] text-muted sm:px-5">
       <span>
         {total === 0 ? "No rows" : `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
         {sum != null && total > 0 && <> · <span className="font-semibold text-ink">{sumLabel ?? "Total"} {format(sum)}</span></>}
@@ -84,9 +92,9 @@ export function ListFooter({ total, sum, sumLabel, page, pages, size, hrefFor, e
         {exportHref && <a href={exportHref} className="flex items-center gap-1.5 rounded-md border border-line bg-field px-2.5 py-1 font-medium hover:text-ink"><Download className="h-3.5 w-3.5" /> CSV</a>}
         {pages > 1 && (
           <span className="flex items-center gap-1">
-            {page > 1 ? <Link href={hrefFor(page - 1)} className="rounded p-1 hover:bg-surface hover:text-ink" aria-label="Previous"><ChevronLeft className="h-4 w-4" /></Link> : <span className="p-1 opacity-30"><ChevronLeft className="h-4 w-4" /></span>}
+            {page > 1 ? <Link href={hrefFor(page - 1)} className="rounded p-1 hover:bg-surface hover:text-ink max-sm:p-2.5" aria-label="Previous"><ChevronLeft className="h-4 w-4" /></Link> : <span className="p-1 opacity-30 max-sm:p-2.5"><ChevronLeft className="h-4 w-4" /></span>}
             <span className="num">Page {page} of {pages}</span>
-            {page < pages ? <Link href={hrefFor(page + 1)} className="rounded p-1 hover:bg-surface hover:text-ink" aria-label="Next"><ChevronRight className="h-4 w-4" /></Link> : <span className="p-1 opacity-30"><ChevronRight className="h-4 w-4" /></span>}
+            {page < pages ? <Link href={hrefFor(page + 1)} className="rounded p-1 hover:bg-surface hover:text-ink max-sm:p-2.5" aria-label="Next"><ChevronRight className="h-4 w-4" /></Link> : <span className="p-1 opacity-30 max-sm:p-2.5"><ChevronRight className="h-4 w-4" /></span>}
           </span>
         )}
       </span>
