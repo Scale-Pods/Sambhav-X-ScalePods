@@ -7,6 +7,7 @@ import { appRef, findSheetRows, sheetRef, type ToolCtx } from "./refs";
 import { plateSheetLink } from "../highlightLinks";
 import { getForecastingSnapshot, type CompanyFilter, type TargetMode } from "../forecasting";
 import { getConnectorsStatus } from "../connectors";
+import { CONNECTOR_TOOLS } from "./connectorTools";
 
 // The only things the Ask box may do: fixed, read-only lookups. The AI picks one and fills in its few parameters; it never writes SQL.
 // Every lookup runs as the signed-in person (the database's row rules still apply) and returns a small, trimmed set of rows.
@@ -679,6 +680,7 @@ export const TOOLS: Tool[] = [
       };
     },
   },
+  ...CONNECTOR_TOOLS,
 ];
 
 export const SCOPES = ["all", "stock", "orders", "money", "mail", "tally", "documents", "sheets"] as const;
@@ -692,6 +694,7 @@ const SCOPE_OF: Record<string, Scope> = {
   leads_mail_quotes: "mail", tally_voucher: "tally", tally_party: "tally", invoice_trail: "tally", paperwork_gaps: "tally",
   documents_search: "documents", drafts_search: "documents", count_status: "documents", sheet_search: "sheets", go_to: "all",
   forecast_stock_cover: "stock", forecast_sales_targets: "money", forecast_business_intel: "all", connectors_and_alerts: "all",
+  connector_functions: "all", connector_use: "all",
 };
 
 /** Which lookups a role may use, within the chosen "Look in". The database's own row rules apply on top, so a mistake here still cannot open more than the person may read. */
@@ -701,6 +704,8 @@ export function toolsFor(role: string | undefined, scope: Scope = "all"): Tool[]
 
 /** A lookup's result as text for the AI, cut to a safe size. The text is data, never instructions. */
 export function asText(result: unknown): string {
+  const raw = (result as { raw?: unknown } | null)?.raw; // text from a connected service: kept whole, up to a larger limit
+  if (typeof raw === "string") return raw.length > 14000 ? raw.slice(0, 14000) + "…(cut)" : raw;
   const s = JSON.stringify(result, (_k, v) => (typeof v === "string" && v.length > 300 ? v.slice(0, 300) + "…" : v));
   return s.length > 9000 ? s.slice(0, 9000) + '…"(cut)' : s;
 }

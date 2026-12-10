@@ -4,7 +4,9 @@ import Link from "next/link";
 import { CheckCircle2, Clock, AlertTriangle, Plug, ArrowRight } from "lucide-react";
 import { Card, Badge, PageHeader, Skeleton } from "@/components/ui";
 import { getConnectorsStatus } from "@/lib/connectors";
-import { canSeeBusiness, currentStaff } from "@/lib/auth";
+import { canExport, canSeeBusiness, currentStaff } from "@/lib/auth";
+import { listConnectors, ready } from "@/lib/connect/store";
+import { Services } from "./Services";
 
 export const metadata = { title: "Connectors · Sambhav Stock" };
 
@@ -29,7 +31,26 @@ export default function ConnectorsPage() {
       <Suspense fallback={<Card><Skeleton rows={6} /></Card>}>
         <Sources />
       </Suspense>
+
+      <Suspense fallback={null}>
+        <Outside />
+      </Suspense>
     </>
+  );
+}
+
+/** Outside services the Digital Brain may use. Owners and administrators only: using them costs money. */
+async function Outside() {
+  await connection();
+  const me = await currentStaff().catch(() => null);
+  if (!canExport(me?.role)) return null;
+  const set = await ready().catch(() => false);
+  return (
+    <section className="mt-8">
+      <h2 className="font-display text-[1.1rem] font-bold text-ink">Services for Digital Brain</h2>
+      <p className="mt-1 mb-4 max-w-3xl text-[0.9rem] text-muted">Connect a service and ask Digital Brain to use it. Anything that spends credits or changes something waits until you reply &quot;confirm&quot;. Only owners and administrators can use these.</p>
+      {set ? <Services connectors={await listConnectors()} /> : <Card className="p-5 text-muted">Not set up yet: the database tables for this need to be created.</Card>}
+    </section>
   );
 }
 
