@@ -2,9 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { canExport, currentStaff } from "@/lib/auth";
-import { checkUrl } from "@/lib/connect/mcp";
 import { PRESETS } from "@/lib/connect/presets";
-import { listConnectors, ready, refreshConnector, removeConnector, saveConnector, setEnabled, setLimit } from "@/lib/connect/store";
+import { ready, refreshConnector, removeConnector, saveConnector, setEnabled, setLimit } from "@/lib/connect/store";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
 
@@ -22,7 +21,7 @@ async function guard<T extends Result>(run: () => Promise<T>): Promise<Result> {
     const m = e instanceof Error ? e.message : "";
     console.warn(`[connectors] ${m.slice(0, 300)}`);
     if (/MAIL_TOKEN_KEY/.test(m)) return { ok: false, error: "The server has no key to encrypt this with (MAIL_TOKEN_KEY)." };
-    return { ok: false, error: /^(The service|That |The address|Do not)/.test(m) ? m : "The service could not be reached. Check the address and key." };
+    return { ok: false, error: /^(The service|That )/.test(m) ? m : "The service could not be reached. Check the key and try again." };
   }
 }
 
@@ -35,21 +34,6 @@ export async function connectPreset(presetId: string, key: string): Promise<Resu
     const k = cleanKey(key);
     if (!p || badKey(k)) return { ok: false, error: "Paste the key exactly as the service shows it." };
     const n = await saveConnector({ id: p.id, name: p.name, url: p.url, header: p.header, prefix: p.prefix, key: k });
-    return { ok: true, message: `Connected. ${n} functions are now available in Digital Brain.` };
-  });
-}
-
-export async function connectCustom(name: string, url: string, header: string, key: string): Promise<Result> {
-  return guard(async () => {
-    const label = name.trim().slice(0, 40);
-    const id = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    const h = header.trim() || "Authorization";
-    const k = cleanKey(key);
-    if (!id) return { ok: false, error: "Give the service a name." };
-    if (PRESETS.some((p) => p.id === id) || (await listConnectors()).some((c) => c.id === id)) return { ok: false, error: "A service with that name already exists." };
-    if (!/^[A-Za-z0-9-]{1,40}$/.test(h)) return { ok: false, error: "That header name is not valid." };
-    if (badKey(k)) return { ok: false, error: "Paste the key exactly as the service shows it." };
-    const n = await saveConnector({ id, name: label, url: checkUrl(url), header: h, prefix: h.toLowerCase() === "authorization" ? "Bearer " : "", key: k });
     return { ok: true, message: `Connected. ${n} functions are now available in Digital Brain.` };
   });
 }

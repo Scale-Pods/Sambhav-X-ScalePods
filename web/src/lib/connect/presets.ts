@@ -1,4 +1,4 @@
-// The services offered with one click. Any other MCP server can be added by its address.
+// The services that can be connected.
 export const PRESETS = [
   {
     id: "apify", name: "Apify", url: "https://mcp.apify.com/", header: "Authorization", prefix: "Bearer ",

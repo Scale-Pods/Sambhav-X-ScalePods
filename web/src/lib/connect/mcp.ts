@@ -8,19 +8,6 @@ type Rpc = { id?: number; result?: Record<string, unknown>; error?: { message?: 
 
 const VERSION = "2025-06-18";
 
-/** The address must be a public https one: the server sends the key there, so an inside address is refused. */
-export function checkUrl(raw: string): string {
-  let u: URL;
-  try { u = new URL(raw.trim()); } catch { throw new Error("That is not a web address."); }
-  const h = u.hostname.toLowerCase();
-  const local = h === "localhost" || h === "127.0.0.1";
-  if (local && process.env.NODE_ENV !== "production") return u.toString();
-  if (u.protocol !== "https:") throw new Error("The address must start with https://");
-  if (u.username || u.password) throw new Error("Do not put a login in the address.");
-  if (local || !h.includes(".") || /^[\d.]+$/.test(h) || h.startsWith("[") || /\.(local|internal|localhost)$/.test(h)) throw new Error("That address is not allowed.");
-  return u.toString();
-}
-
 /** The reply to one request: either plain JSON, or a stream of events among which is the one with our id. */
 async function readReply(res: Response, id: number): Promise<Rpc> {
   if (!(res.headers.get("content-type") ?? "").includes("text/event-stream")) return (await res.json()) as Rpc;
