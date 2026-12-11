@@ -1,7 +1,7 @@
 // Which functions of a connected service run straight away, and which wait for the person to say yes.
 // Only plain reading of things already there runs straight away; anything that may spend credits or change something waits, and so does anything unrecognised.
 
-const SPENDS_OR_CHANGES = new Set(["add", "abort", "buy", "call", "connect", "create", "delete", "dismiss", "enrich", "export", "lookalike", "manage", "publish", "purchase", "recommendations", "remove", "send", "set", "signals", "start", "update", "write"]);
+const SPENDS_OR_CHANGES = new Set(["activate", "add", "abort", "approve", "archive", "assign", "bulk", "enroll", "match", "merge", "move", "stop", "buy", "call", "connect", "create", "delete", "dismiss", "enrich", "export", "lookalike", "manage", "publish", "purchase", "recommendations", "remove", "send", "set", "signals", "start", "update", "write"]);
 const ONLY_READS = new Set(["get", "list", "filters", "usage", "status", "results", "docs", "details", "options", "integrations"]);
 
 export function needsConfirmation(tool: { name: string; annotations?: { destructiveHint?: boolean } }): boolean {
