@@ -2,11 +2,12 @@ name: Sheets sync
 
 # One-way mirror: Google Sheets -> Supabase. Reads sheets, never writes to them.
 # After the copy, the stock book (plates and sales) is brought up to date from the two live stock sheets: additions only, nothing is deleted or changed.
+# Last, the app's data is written to the one backup Google Sheet (tools/sync/sheets_backup.py).
 on:
   schedule:
-    # once a day, 06:30 India time. The sheets are a temporary source until each part moves into the app, so a daily copy is enough;
-    # a run can also be started by hand (Actions > Sheets sync > Run workflow) or by asking for a sync.
-    - cron: "0 1 * * *"
+    # every 3 hours. GitHub starts scheduled runs late and sometimes skips one (a single daily run was landing 7 to 32 hours apart),
+    # so several runs a day keep the copy fresh. A run can also be started by hand (Actions > Sheets sync > Run workflow).
+    - cron: "15 */3 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -41,10 +42,21 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-        run: python tools/sync/sheets_sync.py ${{ inputs.force && '--force' || '' }}
+        # Scheduled runs always re-read every sheet. The "unchanged since last time" shortcut trusts Google's last-modified time, which does not
+        # move when a sheet's numbers arrive through IMPORTRANGE (Document Tracker, the two Payment Better sheets), so those went stale.
+        # Rows are compared by hash, so a full read only writes what really changed.
+        run: python tools/sync/sheets_sync.py ${{ (inputs.force || github.event_name == 'schedule') && '--force' || '' }}
       - name: Stock book
         if: ${{ github.event_name == 'schedule' || inputs.stock_load }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: python tools/import/stock_refresh.py --commit
+      - name: Backup sheet
+        # Copies what the app now holds into the one backup Google Sheet (tabs whose data did not change are skipped).
+        # Runs last, so a problem here never stops the sync above. The Sheet is shared with the same service account as Editor.
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          BACKUP_SPREADSHEET_ID: 1TVTIeVrFomYhTz3632kFhiR4iLAmGsqtxENdJ5ldEk4
+        run: python tools/sync/sheets_backup.py

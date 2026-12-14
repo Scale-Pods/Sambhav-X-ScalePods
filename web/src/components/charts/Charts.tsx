@@ -177,12 +177,12 @@ export function Heatmap({ grades, thicknesses, cells, unit, hrefs }: {
         <div className="overflow-x-auto px-2 pb-1">
           <table className="no-grid w-full border-separate" style={{ borderSpacing: 2 }}>
             <thead>
-              <tr><th className="sticky left-0 z-10 bg-card" />{thicknesses.map((x) => <th key={x} className="num px-1 pb-1 text-center text-[0.7rem] font-medium text-muted">{x}</th>)}</tr>
+              <tr><th className="sticky left-0 z-10 min-w-[6.5rem] bg-card" />{thicknesses.map((x) => <th key={x} className="num px-1 pb-1 text-center text-[0.7rem] font-medium text-muted">{x}</th>)}</tr>
             </thead>
             <tbody>
               {grades.map((g) => (
                 <tr key={g}>
-                  <th className="sticky left-0 z-10 bg-card pr-3 text-left text-[0.8rem] font-medium text-ink"><Link href={hrefs[g] ?? "/plates"} className="hover:text-brand hover:underline">{g}</Link></th>
+                  <th title={g} className="sticky left-0 z-10 min-w-[6.5rem] max-w-[11rem] overflow-hidden text-ellipsis whitespace-nowrap bg-card pr-3 text-left text-[0.8rem] font-medium text-ink"><Link href={hrefs[g] ?? "/plates"} className="hover:text-brand hover:underline">{g}</Link></th>
                   {thicknesses.map((x) => {
                     const v = cells[`${g}|${x}`];
                     if (!v) return <td key={x} className="h-8 rounded-[3px] bg-surface sm:min-w-[2.4rem]" />;

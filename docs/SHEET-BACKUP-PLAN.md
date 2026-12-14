@@ -1,5 +1,11 @@
 # Backup copies of the Google Sheets: implementation plan
 
+> **Update, 9 December 2026.** The client asked for the backup to be built from the app's own data, in one Google Sheet that the app keeps up to date. That is built:
+> `tools/sync/sheets_backup.py` writes 24 tabs (stock, purchases, sales, money, Tally, orders, leads, quotations, needs review) into one Sheet, as the last step of
+> the sync workflow (every 3 hours; tabs whose data did not change are skipped; progress in `sheets_backup_targets` / `sheets_write_log`). The Sheet is shared only with
+> the sync's service account until the client says who may open it. The dated copies of the original sheets described below are a separate, optional second layer.
+> The "related fix" at the end (always re-read the IMPORTRANGE sheets) is done: scheduled runs now re-read every sheet.
+
 Prepared 3 December 2026. Nothing in this plan is built yet. The original sheets are never changed, moved or renamed.
 
 ## What gets backed up
