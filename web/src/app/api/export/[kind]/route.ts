@@ -11,6 +11,7 @@ import { summaryFormatXlsx } from "@/lib/summaryFormatXlsx";
 import { stockBookTabs, stockSheetTab } from "@/lib/stockSheet";
 import { stockSheetXlsx } from "@/lib/stockSheetXlsx";
 import { compare, partiesList, readTallyParams } from "@/lib/tally";
+import { gstCheck, gstCompanies, gstFiles, periodOptions, STATUS_LABEL } from "@/lib/gst/data";
 import { brokerageList, expensesList, gpayList, payablesList, pettyList, purchasesList, readPayParams, receivablesList, salesList } from "@/lib/payments";
 
 // CSV downloads for the owner and administrators only: exports take data outside the system.
@@ -34,6 +35,19 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ kind: strin
   if (!canExport(me.role)) return NextResponse.json({ error: "Only the owner or an administrator can download data" }, { status: 403 });
 
   const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
+  if (kind === "gst") {
+    const company = (await gstCompanies()).find((c) => c.code === sp.company);
+    const files = company ? await gstFiles(company.id) : [];
+    if (!company || files.length === 0) return NextResponse.json({ error: "Nothing to download" }, { status: 404 });
+    const span = periodOptions(files).some((o) => o.value === sp.span) ? sp.span : periodOptions(files)[0].value;
+    const { rows, extra } = await gstCheck(company.id, span, files);
+    const head = ["Result", "Note", "Month", "Supplier", "GSTIN", "Invoice no", "Invoice date", "Type", "Invoice value", "Taxable value", "IGST", "CGST", "SGST", "Credit available", "Tally voucher", "Tally date", "Tally amount", "Tally GST"];
+    const body = [
+      ...rows.map((r) => [STATUS_LABEL[r.status], r.note, r.period.slice(0, 7), r.name, r.gstin, r.no, r.date, r.docType.replace("_", " "), r.value, r.taxable, r.igst, r.cgst, r.sgst, r.itcAvailable ? "Yes" : "No", r.voucher ? r.voucher.ref || r.voucher.no : "", r.voucher?.date, r.voucher?.amount, r.voucher?.tax]),
+      ...extra.map((v) => ["In Tally, not in GSTR-2B", "", v.date.slice(0, 7), v.party, v.gstin, "", "", v.type, "", "", "", "", "", "", v.ref || v.no, v.date, v.amount, v.tax]),
+    ];
+    return new NextResponse(csv(head, body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="gst-check-${company.code}-${span.replace(":", "-")}.csv"`, "Cache-Control": "no-store" } });
+  }
   if (kind === "stock-sheet-xlsx") {
     const book = (sp.book ?? "").toUpperCase();
     if (book !== "WB1" && book !== "WB2") return NextResponse.json({ error: "Which book?" }, { status: 400 });
