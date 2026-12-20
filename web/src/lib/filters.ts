@@ -1,7 +1,7 @@
 // One filter model for every stock page. It lives in the address bar, so a view can be bookmarked or shared.
 // Shared by server pages (to query) and the client filter bar (to edit).
 
-export type Preset = "today" | "7d" | "15d" | "30d" | "90d" | "month" | "lastmonth" | "fy" | "lastfy" | "all" | "custom";
+export type Preset = "today" | "7d" | "15d" | "20d" | "30d" | "90d" | "month" | "lastmonth" | "fy" | "lastfy" | "all" | "custom";
 export type Unit = "t" | "kg";
 
 export type Filter = {
@@ -19,6 +19,7 @@ export const PRESETS: { id: Preset; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "7d", label: "Last 7 days" },
   { id: "15d", label: "Last 15 days" },
+  { id: "20d", label: "Last 20 days" },
   { id: "30d", label: "Last 30 days" },
   { id: "90d", label: "Last 90 days" },
   { id: "month", label: "This month" },
@@ -55,6 +56,7 @@ export function rangeFor(preset: Preset, today = todayIST()): { from: string | n
     case "today": return { from: today, to: today };
     case "7d": return { from: addDays(today, -6), to: today };
     case "15d": return { from: addDays(today, -14), to: today };
+    case "20d": return { from: addDays(today, -19), to: today };
     case "30d": return { from: addDays(today, -29), to: today };
     case "90d": return { from: addDays(today, -89), to: today };
     case "month": return { from: `${y}-${String(m).padStart(2, "0")}-01`, to: today };
@@ -95,6 +97,14 @@ export function parseFilter(sp: SP, fallback: Preset = "fy", today?: string | nu
     tmax: num(one(sp.tmax)),
     unit: one(sp.u) === "kg" ? "kg" : "t",
   };
+}
+
+/** Is this day inside the chosen period? With no period chosen everything is in, dated or not. */
+export function inDates(day: string | null | undefined, f: { from: string | null; to: string | null }): boolean {
+  if (!f.from && !f.to) return true;
+  if (!day) return false;
+  const d = day.slice(0, 10);
+  return (!f.from || d >= f.from) && (!f.to || d <= f.to);
 }
 
 /** The same filter written back as address parameters (defaults left out to keep links short). */
@@ -142,9 +152,9 @@ export function weight(kg: number | string | null | undefined, unit: Unit, digit
 }
 export const unitLabel = (u: Unit) => (u === "t" ? "t" : "kg");
 
-/** Plates and Needs-review open on all dates (a period would hide older stock); Overview and Summary open on this FY. */
+/** Plates, Needs review, Mill orders and the GST check open on all dates (a period would hide older entries); Overview and Summary open on this FY. */
 export function pageDefault(pathname: string): Preset {
-  return pathname.startsWith("/plates") || pathname.startsWith("/stock-check") || pathname.startsWith("/review") || pathname.startsWith("/mail/inbox") || pathname.startsWith("/mail/clients") ? "all" : "fy";
+  return pathname.startsWith("/plates") || pathname.startsWith("/stock-check") || pathname.startsWith("/review") || pathname.startsWith("/mail/inbox") || pathname.startsWith("/mail/clients") || pathname.startsWith("/mill-orders") || pathname.startsWith("/gst") ? "all" : "fy";
 }
 
 export const FILTER_KEYS = ["p", "from", "to", "book", "g", "tmin", "tmax", "u"] as const;

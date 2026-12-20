@@ -73,6 +73,7 @@ export function UploadPo() {
       if (!r.ok) return setMsg({ good: false, text: r.error ?? "It could not be saved." });
       setMsg({ good: true, text: `PO ${form.po_no} saved. It is at the top of the list below.` });
       close();
+      router.replace("/mill-orders", { scroll: false }); // without a date filter, which could hide the new order
       router.refresh();
     } catch {
       setMsg({ good: false, text: "The save did not reach the server. Please try again." });

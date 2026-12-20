@@ -3,9 +3,14 @@ import { connection } from "next/server";
 import { q } from "@/lib/db";
 import { canDecide, canExport, canUploadDocs, currentStaff } from "@/lib/auth";
 import { date, kg } from "@/lib/format";
+import { isoDay } from "@/lib/money";
 import { Badge, Card, PageHeader, Skeleton, Stat, td, th, Th } from "@/components/ui";
 import { UploadPo } from "./UploadPo";
 import { ReceivedInput, RemovePo, SoInput } from "./Edit";
+import { FilterShell } from "@/components/FilterBar";
+import { SectionTabs } from "@/components/SectionTabs";
+import { inDates, parseFilter, rangeLabel } from "@/lib/filters";
+import { MILL_TABS } from "./tabs";
 
 type Line = {
   id: string; po_no: string; so_no: string | null; grade_raw: string | null; po_date_text: string | null; so_date_text: string | null; size_mm: string; ordered_kg: string | null; received_kg: string | null; pending_kg: string | null;
@@ -16,20 +21,24 @@ type Weight = { weigh_date: string | null; vehicle_no: string | null; weight_kg:
 const COMPANY: Record<string, string> = { SPF: "Sambhav Pipes & Fittings", SAI: "Sai Steel & Engineering" };
 const rupee = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
-export default function MillOrdersPage() {
+type SP = Promise<Record<string, string | undefined>>;
+
+export default function MillOrdersPage({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <PageHeader title="Mill orders and vehicle weights" hint="Upload a purchase order, or see the ones typed in the WB1 sheet. Mill orders track what was ordered from the mill against what has arrived. These are records, not stock: they do not change any plate balance." />
+      <Suspense fallback={null}><SectionTabs tabs={MILL_TABS} label="Mill orders" /></Suspense>
       <Suspense fallback={<Card><Skeleton rows={10} /></Card>}>
-        <Body />
+        <Body searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function Body() {
+async function Body({ searchParams }: { searchParams: SP }) {
   await connection();
-  const [me, lines, weights] = await Promise.all([
+  const f = parseFilter(await searchParams, "all");
+  const [me, allLines, allWeights] = await Promise.all([
     currentStaff(),
     // uploaded orders first, newest on top, then the sheet's lines in the order they were typed
     q<Line>(`select l.id, l.po_no, l.so_no, l.grade_raw, l.po_date_text, l.so_date_text, l.size_mm, l.ordered_kg, l.received_kg, l.pending_kg,
@@ -39,6 +48,11 @@ async function Body() {
     q<Weight>(`select weigh_date, vehicle_no, weight_kg, photo_url from public.vehicle_weight_log order by weigh_date, source_row`),
   ]);
   const edit = canUploadDocs(me?.role), remove = canDecide(me?.role), download = canExport(me?.role);
+  const dated = Boolean(f.from || f.to);
+  // uploaded orders carry a full date; the sheet's carry only day and month, so a date range cannot place them
+  const lines = allLines.filter((l) => inDates(l.po_date, f));
+  const weights = allWeights.filter((w) => inDates(w.weigh_date == null ? null : isoDay(w.weigh_date), f));
+  const undated = new Set(allLines.filter((l) => !l.upload_id).map((l) => l.po_no)).size;
 
   const pos = new Map<string, Line[]>();
   for (const l of lines) pos.set(l.upload_id ?? l.po_no, [...(pos.get(l.upload_id ?? l.po_no) ?? []), l]);
@@ -47,8 +61,14 @@ async function Body() {
   const open = lines.filter((l) => Number(l.pending_kg ?? 0) > 0).reduce((a, l) => a + Number(l.pending_kg), 0);
 
   return (
+    <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]}>
     <div className="space-y-6">
       {edit && <Card><UploadPo /></Card>}
+      {dated && undated > 0 && (
+        <p className="rounded-md bg-warn-soft px-4 py-2.5 text-[0.88rem] text-warn">
+          Showing {rangeLabel(f)} by PO date. {undated} orders from the sheet have no year, so they are left out. Choose All time to see them.
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Purchase orders" value={String(pos.size)} sub={`${lines.length} size lines`} />
         <Stat label="Ordered" value={kg(ordered)} unit="kg" />
@@ -60,6 +80,7 @@ async function Body() {
         <p className="border-b border-line px-5 py-3 text-[0.88rem] text-muted">
           For uploaded orders, type the received kilograms against each size as material arrives. Orders from the sheet are shown as typed there: day and month only, with no company or mill.
         </p>
+        {pos.size === 0 && <p className="px-5 py-8 text-[0.95rem] text-muted">No purchase order is dated in this period.</p>}
         <div className="divide-y divide-line">
           {[...pos.entries()].map(([key, ls]) => {
             const h = ls[0], up = h.upload_id;
@@ -136,5 +157,6 @@ async function Body() {
         <p className="border-t border-line px-5 py-3 text-sm text-muted">The sheet's own note under this log reads: "total material as on 03.07.2025 · 235 tons x 1.5 · 352000".</p>
       </Card>
     </div>
+    </FilterShell>
   );
 }

@@ -40,7 +40,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ kind: strin
     const files = company ? await gstFiles(company.id) : [];
     if (!company || files.length === 0) return NextResponse.json({ error: "Nothing to download" }, { status: 404 });
     const span = periodOptions(files).some((o) => o.value === sp.span) ? sp.span : periodOptions(files)[0].value;
-    const { rows, extra } = await gstCheck(company.id, span, files);
+    const { rows, extra } = await gstCheck(company.id, span, files, parseFilter(sp, "all"));
     const head = ["Result", "Note", "Month", "Supplier", "GSTIN", "Invoice no", "Invoice date", "Type", "Invoice value", "Taxable value", "IGST", "CGST", "SGST", "Credit available", "Tally voucher", "Tally date", "Tally amount", "Tally GST"];
     const body = [
       ...rows.map((r) => [STATUS_LABEL[r.status], r.note, r.period.slice(0, 7), r.name, r.gstin, r.no, r.date, r.docType.replace("_", " "), r.value, r.taxable, r.igst, r.cgst, r.sgst, r.itcAvailable ? "Yes" : "No", r.voucher ? r.voucher.ref || r.voucher.no : "", r.voucher?.date, r.voucher?.amount, r.voucher?.tax]),

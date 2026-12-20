@@ -5,8 +5,12 @@ import { canExport, canSeeBusiness, currentStaff } from "@/lib/auth";
 import { Badge, Card, PageHeader, Skeleton, Stat, Th, td } from "@/components/ui";
 import { ParamSearch, ParamSelect } from "@/components/FilterBar";
 import { amount2, rupees } from "@/lib/money";
-import { canUploadGst, gstCheck, gstCompanies, gstFiles, monthName, periodOptions, STATUS_LABEL, type GstRow } from "@/lib/gst/data";
+import { canUploadGst, gstCheck, gstCompanies, gstFiles, periodOptions, STATUS_LABEL, type GstRow } from "@/lib/gst/data";
 import { UploadBox } from "./UploadBox";
+import { FilterShell } from "@/components/FilterBar";
+import { SectionTabs } from "@/components/SectionTabs";
+import { filterParams, parseFilter } from "@/lib/filters";
+import { GST_TABS } from "./tabs";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -25,6 +29,7 @@ export default function GstPage({ searchParams }: { searchParams: SP }) {
         hint="Upload the month's GSTR-2B from the GST portal. Each supplier invoice in it is set against the purchases and expenses in Tally."
         help="The comparison is made when you open the page, against the last Tally sync. So an invoice entered in Tally later shows as matched after the next sync, with nothing to upload again. Nothing is written to Tally or to the GST portal."
       />
+      <Suspense fallback={null}><SectionTabs tabs={GST_TABS} label="GST check" keep={["company", "p", "from", "to"]} /></Suspense>
       <Suspense fallback={<Card><Skeleton rows={10} /></Card>}><Body searchParams={searchParams} /></Suspense>
     </>
   );
@@ -55,7 +60,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
 
   const options = periodOptions(files);
   const span = options.some((o) => o.value === sp.span) ? sp.span! : options[0].value;
-  const { rows, extra } = await gstCheck(company.id, span, files);
+  const f = parseFilter(sp, "all");
+  const { rows, extra } = await gstCheck(company.id, span, files, f);
   const status = sp.status && sp.status in ORDER ? (sp.status as keyof typeof ORDER) : "all";
   const find = (sp.q ?? "").trim().toLowerCase();
   const shown = rows
@@ -65,20 +71,23 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const needs = [...by("different"), ...by("check")];
   const exporter = canExport(me?.role);
 
+  const download = new URLSearchParams({ company: company.code, span, ...filterParams(f, "all") });
+
   return (
-    <>
-      {upload}
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+    <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]} extra={
+      <>
         {companyPick}
-        <ParamSelect name="span" label="Period" value={span} options={options} />
+        <ParamSelect name="span" label="GSTR-2B month" value={span} options={options} />
         <ParamSelect name="status" label="Show" value={status} options={[{ value: "all", label: "All invoices" }, ...(Object.keys(ORDER) as (keyof typeof ORDER)[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))]} />
         <ParamSearch placeholder="Supplier, GSTIN or invoice no" value={sp.q ?? ""} />
         {exporter && (
-          <a href={`/api/export/gst?company=${company.code}&span=${encodeURIComponent(span)}`} className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[0.85rem] font-medium text-ink hover:bg-surface">
+          <a href={`/api/export/gst?${download}`} className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[0.85rem] font-medium text-ink hover:bg-surface">
             <Download className="h-4 w-4" /> Download results
           </a>
         )}
-      </div>
+      </>
+    }>
+      {upload}
       {!company.tally && <Card className="mb-4"><p className="px-5 py-4 text-[0.92rem] text-warn">Tally does not hold {company.name} yet, so these invoices cannot be matched.</p></Card>}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -124,25 +133,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         )}
       </Card>
 
-      <Card title="Uploaded months">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="border-b border-line"><tr><Th>Month</Th><Th right>Rows</Th><Th>Portal date</Th><Th>Uploaded</Th><Th>File</Th></tr></thead>
-            <tbody className="divide-y divide-line">
-              {files.map((f) => (
-                <tr key={f.id}>
-                  <td className={td + " font-medium"}>{monthName(f.period)}</td>
-                  <td className={td + " num text-right"}>{f.invoices}</td>
-                  <td className={td}>{day(f.generatedOn)}</td>
-                  <td className={td}>{day(f.uploadedAt.slice(0, 10))}{f.uploadedBy ? ` by ${f.uploadedBy}` : ""}</td>
-                  <td className={td}>{exporter ? <a className="text-brand hover:underline" href={`/api/gst/file/${f.id}`}>{f.fileName}</a> : f.fileName}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-    </>
+    </FilterShell>
   );
 }
 

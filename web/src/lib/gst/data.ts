@@ -1,5 +1,6 @@
 import "server-only";
 import { q, qTx } from "../db";
+import { inDates } from "../filters";
 import { match, notInReturn, type Line, type Result, type Voucher } from "./match";
 
 export const canUploadGst = (role?: string) => role === "owner" || role === "admin" || role === "approver" || role === "accounts";
@@ -25,18 +26,19 @@ const quarterOf = (iso: string) => Math.floor(((Number(iso.slice(5, 7)) + 8) % 1
 const fyName = (y: number) => `FY ${y}-${String((y + 1) % 100).padStart(2, "0")}`;
 const QUARTER = ["Apr–Jun", "Jul–Sep", "Oct–Dec", "Jan–Mar"];
 const inSpan = (span: string, iso: string) => {
+  if (span === "all") return true;
   const [kind, value] = [span.slice(0, 1), span.slice(2)];
   if (kind === "m") return iso.startsWith(value);
   if (kind === "q") return `${fyOf(iso)}-${quarterOf(iso)}` === value;
   return String(fyOf(iso)) === value;
 };
 
-/** Month, quarter and financial-year choices for the months that have been uploaded, newest month first. */
+/** "All months", then month, quarter and financial-year choices for the months that have been uploaded, newest month first. */
 export function periodOptions(files: GstFile[]): { value: string; label: string }[] {
   const months = files.map((f) => ({ value: `m:${f.period.slice(0, 7)}`, label: monthName(f.period) }));
   const quarters = new Map(files.map((f) => [`q:${fyOf(f.period)}-${quarterOf(f.period)}`, `${QUARTER[quarterOf(f.period) - 1]}, ${fyName(fyOf(f.period))}`]));
   const years = new Map(files.map((f) => [`y:${fyOf(f.period)}`, `Whole ${fyName(fyOf(f.period))}`]));
-  return [...months, ...[...quarters, ...years].map(([value, label]) => ({ value, label }))];
+  return [{ value: "all", label: "All months" }, ...months, ...[...quarters, ...years].map(([value, label]) => ({ value, label }))];
 }
 
 export function gstFiles(entityId: string) {
@@ -48,7 +50,7 @@ export function gstFiles(entityId: string) {
 }
 
 /** The lines of the chosen months with what Tally says about each, plus what Tally has that the return does not. */
-export async function gstCheck(entityId: string, span: string, files: GstFile[]) {
+export async function gstCheck(entityId: string, span: string, files: GstFile[], dates: { from: string | null; to: string | null } = { from: null, to: null }) {
   const { lines, vouchers } = await qTx(async (run) => ({
     // every month is matched together, so one Tally voucher is never counted for two months
     lines: await run<{ id: string; fileId: string; section: string; gstin: string; name: string; no: string; date: string | null; value: number; taxable: number; igst: number; cgst: number; sgst: number; docType: Line["docType"]; reverseCharge: boolean; itcAvailable: boolean; reason: string }>(
@@ -82,8 +84,10 @@ export async function gstCheck(entityId: string, span: string, files: GstFile[])
   const month = new Map(files.map((f) => [f.id, f.period]));
   const rows: GstRow[] = lines
     .map((l) => ({ ...l, tax: l.igst + l.cgst + l.sgst, period: month.get(l.fileId) ?? "", ...results.get(l.id)! }))
-    .filter((r) => r.period && inSpan(span, r.period));
-  const extra = notInReturn(vouchers, results, files.filter((f) => inSpan(span, f.period)).map((f) => ({ from: f.period, to: f.periodTo })));
+    .filter((r) => r.period && inSpan(span, r.period) && inDates(r.date, dates)); // the date filter goes by invoice date
+  // only months that have been uploaded are compared, otherwise every other month's purchases would read as missing
+  const extra = notInReturn(vouchers, results, files.filter((f) => inSpan(span, f.period)).map((f) => ({ from: f.period, to: f.periodTo })))
+    .filter((v) => inDates(v.date, dates));
   return { rows, extra };
 }
 
