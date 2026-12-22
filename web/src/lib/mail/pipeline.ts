@@ -17,6 +17,9 @@ import { readThread } from "./read";
 // "our own people": the internal domains table, and the connected addresses themselves (two of them are gmail.com, which cannot be listed as a domain)
 const OURS = (col: string) => `(split_part(lower(${col}), '@', 2) in (select domain from public.mail_internal_domains) or lower(${col}) in (select lower(address) from public.mailboxes))`;
 
+/** Subjects that read like an enquiry or tender. Buyer portals send these from no-reply and bulk addresses, so they are never set aside without a look. */
+export const ENQUIRY_SUBJECT = "(rfq|request for (a )?quot|quotation request|enquir|inquir|\\ytender|e-?procurement)";
+
 export async function finalizeThreads(boxIds: string[], deadline = Infinity): Promise<number> {
   let total = 0;
   for (let round = 0; round < 20 && Date.now() < deadline; round++) {
@@ -79,6 +82,7 @@ export async function finalizeThreads(boxIds: string[], deadline = Infinity): Pr
     await serviceQuery(
       `update public.mail_threads t set classify_status = 'skipped', category = 'other', ignored_reason = 'non_business_sender'
         where t.id = any($1::uuid[]) and t.classify_status = 'pending'
+          and coalesce(t.subject, '') !~* '${ENQUIRY_SUBJECT}'
           and not exists (select 1 from public.mail_messages m where m.thread_id = t.id and m.direction = 'out')
           and not exists (
             select 1 from public.mail_messages m left join public.sender_profile sp on sp.email = m.from_email
