@@ -9,12 +9,12 @@ import { parseMail, type ParsedMail } from "./parse";
 const GAP_MS = 250; // between two calls: Gmail limits how much one mailbox may be read per minute
 const WAITS_MS = [2_000, 5_000, 10_000, 20_000]; // after a refusal
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-let nextSlot = 0;
+const nextSlot = new Map<string, number>(); // per mailbox: Gmail counts each one's limit on its own
 
-export async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>, mailbox = ""): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const at = Math.max(Date.now(), nextSlot);
-    nextSlot = at + GAP_MS;
+    const at = Math.max(Date.now(), nextSlot.get(mailbox) ?? 0);
+    nextSlot.set(mailbox, at + GAP_MS);
     await sleep(at - Date.now());
     try {
       return await fn();
@@ -42,11 +42,11 @@ export async function readThread(threadId: string): Promise<ParsedMail[]> {
     `select t.mailbox_id, t.gmail_thread_id, m.address from public.mail_threads t join public.mailboxes m on m.id = t.mailbox_id where t.id = $1`, [threadId]);
   if (!t) throw new Error("No such conversation.");
   const token = await tokenFor(t.mailbox_id);
-  const r = await withRetry(() => gmail<{ messages?: (Message & { labelIds?: string[]; snippet?: string })[] }>(token, `/threads/${t.gmail_thread_id}`, { format: "full" }));
+  const r = await withRetry(() => gmail<{ messages?: (Message & { labelIds?: string[]; snippet?: string })[] }>(token, `/threads/${t.gmail_thread_id}`, { format: "full" }), t.mailbox_id);
   const out: ParsedMail[] = [];
   for (const m of r.messages ?? []) {
     if (m.labelIds?.some((l) => l === "DRAFT" || l === "TRASH" || l === "SPAM")) continue;
-    out.push(await parseMail(m, t.address, async (id) => (await withRetry(() => gmail<{ data?: string }>(token, `/messages/${m.id}/attachments/${id}`))).data ?? ""));
+    out.push(await parseMail(m, t.address, async (id) => (await withRetry(() => gmail<{ data?: string }>(token, `/messages/${m.id}/attachments/${id}`), t.mailbox_id)).data ?? ""));
   }
   if (!out.length) throw new Error("The conversation is no longer in Gmail.");
   return out;

@@ -10,7 +10,7 @@ export const maxDuration = 300;
 export async function GET(req: NextRequest) {
   if (!fromScheduler(req)) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   const ids = (await archiveBoxes()).map((b) => b.id);
-  const threads = await finalizeThreads(ids);
+  const threads = await finalizeThreads(ids, Date.now() + 30_000);
   if (process.env.MAIL_AI_PIPELINE !== "on") return NextResponse.json({ ok: true, threads, ai: "off" });
   const deadline = Date.now() + 230_000;
   const errors: string[] = [];

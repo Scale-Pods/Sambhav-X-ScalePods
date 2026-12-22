@@ -1,13 +1,14 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { serviceQuery } from "../db";
-import { categoryRequest, jsonOf, outcomeRequest, RECENT_DAYS, ruleOutcome, saveCategory, saveOutcome, sinceDays, textOf, threadMessages } from "./pipeline";
+import { categoryRequest, jsonOf, outcomeRequest, RECENT_DAYS, ruleOutcome, saveCategory, saveOutcome, sinceDays, textOf, threadMessages, passing } from "./pipeline";
 
 // Older mail goes to Anthropic's batch service: the same model and the same prompt as for new mail, at half the price, answered within a day.
 // A conversation waiting for its answer is marked 'batched'. A new mail in it makes it 'pending' again, and the late answer is then ignored.
 
 const SIZE = 500; // conversations in one batch: about what can be read from Gmail in one run
 const MAX_OPEN = 20;
+const READERS = 6; // conversations read from Gmail at once; each mailbox still keeps its own pace
 
 export type Kind = "category" | "outcome";
 const K = {
@@ -67,15 +68,23 @@ export async function submitBatch(boxIds: string[], kind: Kind, deadline: number
         order by last_message_at desc limit ${SIZE} for update skip locked) returning id`, [boxIds, sinceDays(), RECENT_DAYS])).map((r) => r.id);
 
   const requests: Anthropic.Messages.Batches.BatchCreateParams.Request[] = [];
-  for (const [i, id] of ids.entries()) {
-    if (Date.now() > deadline) { await setStatus(kind, ids.slice(i), "pending"); break; }
-    try {
-      const msgs = await threadMessages(id);
-      const rule = kind === "outcome" ? ruleOutcome(msgs) : null; // decided without the AI, so it costs nothing
-      if (rule) await saveOutcome(id, rule);
-      else requests.push({ custom_id: id, params: k.request(msgs) });
-    } catch (e) { await setStatus(kind, [id], "error", message(e)); }
-  }
+  let next = 0;
+  await Promise.all(Array.from({ length: READERS }, async () => {
+    while (next < ids.length && Date.now() <= deadline) {
+      const id = ids[next++];
+      try {
+        const msgs = await threadMessages(id);
+        const rule = kind === "outcome" ? ruleOutcome(msgs) : null; // decided without the AI, so it costs nothing
+        if (rule) await saveOutcome(id, rule);
+        else requests.push({ custom_id: id, params: k.request(msgs) });
+      } catch (e) {
+        const reason = message(e);
+        if (passing(reason)) await setStatus(kind, [id], "pending");
+        else await setStatus(kind, [id], "error", reason);
+      }
+    }
+  }));
+  if (next < ids.length) await setStatus(kind, ids.slice(next), "pending"); // out of time: the next run takes them
   if (!requests.length) return 0;
   try {
     const batch = await client().messages.batches.create({ requests });
