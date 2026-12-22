@@ -77,7 +77,7 @@ export async function submitBatch(boxIds: string[], kind: Kind, deadline: number
 
   const requests: Anthropic.Messages.Batches.BatchCreateParams.Request[] = [];
   let next = 0;
-  await Promise.all(Array.from({ length: READERS }, async () => {
+  const readers = Promise.all(Array.from({ length: READERS }, async () => {
     while (next < ids.length && Date.now() <= deadline) {
       const id = ids[next++];
       try {
@@ -92,14 +92,23 @@ export async function submitBatch(boxIds: string[], kind: Kind, deadline: number
       }
     }
   }));
-  if (next < ids.length) await setStatus(kind, ids.slice(next), "pending"); // out of time: the next run takes them
-  if (!requests.length) return 0;
+  // a read that Gmail has slowed down can outlast the deadline by a minute: stop waiting for it, or the whole run is cut off with its claims unsent
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([readers, new Promise<void>((done) => { timer = setTimeout(done, Math.max(0, deadline - Date.now())); })]);
+  clearTimeout(timer);
+  readers.catch(() => {}); // a late failure was either recorded by its reader or leaves the conversation to the next run
+  next = ids.length; // no reader starts another
+  const sending = requests.slice();
+  const sent = new Set(sending.map((r) => r.custom_id));
+  const left = ids.filter((id) => !sent.has(id));
+  if (left.length) await setStatus(kind, left, "pending"); // out of time: the next run takes them (only those still claimed)
+  if (!sending.length) return 0;
   try {
-    const batch = await client().messages.batches.create({ requests });
-    await serviceQuery(`insert into public.mail_batches (id, kind, requests) values ($1, $2, $3)`, [batch.id, kind, requests.length]);
+    const batch = await client().messages.batches.create({ requests: sending });
+    await serviceQuery(`insert into public.mail_batches (id, kind, requests) values ($1, $2, $3)`, [batch.id, kind, sending.length]);
   } catch (e) {
-    await setStatus(kind, requests.map((r) => r.custom_id), "pending");
+    await setStatus(kind, sending.map((r) => r.custom_id), "pending");
     throw e;
   }
-  return requests.length;
+  return sending.length;
 }

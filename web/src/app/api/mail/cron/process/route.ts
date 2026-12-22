@@ -26,9 +26,10 @@ export async function GET(req: NextRequest) {
   // older mail, at half price: save what has come back, then send the next lot (categories leave half the time only if outcomes are waiting)
   const older = async () => {
     const collected = await step(collectBatches(deadline));
+    const stop = deadline - 20_000; // leaves room to send the batch before the route's time limit
     const share = (await hasWaiting(ids, "outcome").catch(() => true)) ? 2 : 1;
-    const sentCategories = await step(submitBatch(ids, "category", Date.now() + Math.max(0, deadline - Date.now()) / share));
-    const sentOutcomes = await step(submitBatch(ids, "outcome", deadline));
+    const sentCategories = await step(submitBatch(ids, "category", Date.now() + Math.max(0, stop - Date.now()) / share));
+    const sentOutcomes = await step(submitBatch(ids, "outcome", stop));
     return { collected, sentCategories, sentOutcomes };
   };
   const [live, batched] = await Promise.all([newest(), older()]);
