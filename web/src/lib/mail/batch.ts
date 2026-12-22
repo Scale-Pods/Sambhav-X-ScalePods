@@ -53,6 +53,14 @@ export async function collectBatches(deadline: number): Promise<number> {
 }
 
 /** Takes older conversations that are waiting, reads them from Gmail and sends them off together. */
+/** Is any older conversation waiting for this step? When none is, the other step need not leave it any time. */
+export async function hasWaiting(boxIds: string[], kind: Kind): Promise<boolean> {
+  const [r] = await serviceQuery<{ n: boolean }>(
+    `select exists (select 1 from public.mail_threads where ${K[kind].status} = 'pending' and mailbox_id = any($1::uuid[])
+       and last_message_at <= now() - $3 * interval '1 day' and last_message_at > now() - $2 * interval '1 day') n`, [boxIds, sinceDays(), RECENT_DAYS]);
+  return !!r?.n;
+}
+
 export async function submitBatch(boxIds: string[], kind: Kind, deadline: number): Promise<number> {
   if (!(await tableExists())) return 0;
   const k = K[kind];
