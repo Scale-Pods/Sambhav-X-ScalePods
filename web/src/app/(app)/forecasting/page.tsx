@@ -6,6 +6,7 @@ import { Card, PageHeader, Skeleton } from "@/components/ui";
 import { canExport, canSeeBusiness, currentStaff } from "@/lib/auth";
 import { getForecastingSnapshot, type CompanyFilter } from "@/lib/forecasting";
 import { ForecastingClient } from "./ForecastingClient";
+import { MarketDemand } from "./MarketDemand";
 
 export const metadata = { title: "Forecasting & 12 Parameters · Sambhav Stock" };
 
@@ -31,6 +32,9 @@ export default function ForecastingPage({ searchParams }: { searchParams: SP }) 
       />
       <Suspense fallback={<Card><Skeleton rows={10} /></Card>}>
         <Body searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <MarketDemand />
       </Suspense>
     </>
   );

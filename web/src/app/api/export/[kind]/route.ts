@@ -11,6 +11,8 @@ import { summaryFormatXlsx } from "@/lib/summaryFormatXlsx";
 import { stockBookTabs, stockSheetTab } from "@/lib/stockSheet";
 import { stockSheetXlsx } from "@/lib/stockSheetXlsx";
 import { compare, partiesList, readTallyParams } from "@/lib/tally";
+import { marketAll, readFilters } from "@/lib/market/data";
+import { relationLabel, SEGMENTS, statusLabel } from "@/lib/market/labels";
 import { gstCheck, gstCompanies, gstFiles, periodOptions, STATUS_LABEL } from "@/lib/gst/data";
 import { brokerageList, expensesList, gpayList, payablesList, pettyList, purchasesList, readPayParams, receivablesList, salesList } from "@/lib/payments";
 
@@ -47,6 +49,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ kind: strin
       ...extra.map((v) => ["In Tally, not in GSTR-2B", "", v.date.slice(0, 7), v.party, v.gstin, "", "", v.type, "", "", "", "", "", "", v.ref || v.no, v.date, v.amount, v.tax]),
     ];
     return new NextResponse(csv(head, body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="gst-check-${company.code}-${span.replace(":", "-")}.csv"`, "Cache-Control": "no-store" } });
+  }
+  if (kind === "market") {
+    const rows = await marketAll(readFilters(sp));
+    const head = ["GSTIN", "Name", "Kind", "Tier", "Score", "Town", "State", "PIN codes", "Address", "Buying value", "Deals", "Materials", "In Tally", "Our sales", "Tagged", "Assigned to", "Follow-up", "Next date"];
+    const body = rows.map((r) => [r.gstin, r.name, SEGMENTS[r.segment] ?? r.segment, r.tier, r.score, r.city, r.state, r.pins.join("; "), r.address, r.value, r.txns, r.materials.join(" | "), relationLabel(r.rel), r.billed || "", r.territory.join("; "), r.assignee, statusLabel(r.status), r.nextDate]);
+    return new NextResponse(csv(head, body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="market-list-${todayIST()}.csv"`, "Cache-Control": "no-store" } });
   }
   if (kind === "stock-sheet-xlsx") {
     const book = (sp.book ?? "").toUpperCase();
