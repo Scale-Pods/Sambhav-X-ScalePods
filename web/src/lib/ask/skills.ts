@@ -53,8 +53,8 @@ export const BRAIN_SKILLS: BrainSkill[] = [
     id: "scorecards-review",
     name: "Team, Partner & Ops Scorecards",
     category: "Operations",
-    summary: "Forward-looking scorecards for team members, mill/sales partners, and yard operations.",
-    prompt: "Give me a summary of the scorecards for our team members, sales partners/suppliers, and operations including late orders.",
+    summary: "Each person's sales forecast against the target entered for them.",
+    prompt: "Give me a summary of the team scorecards: each person's forecast against their sales target.",
   },
   {
     id: "alert-prompts",

@@ -229,7 +229,7 @@ export interface ForecastingSnapshot {
   // Parameter 12
   deliveryHealth: { openOrders: number; pastDeliveryDate: number; withinDatePct: number | null; byPerson: { salesperson: string; open: number; late: number }[] };
   targets: SalesTargetRow[];
-  scorecards: { teamMembers: ScorecardItem[]; salesPartners: ScorecardItem[]; operations: ScorecardItem[] };
+  scorecards: { teamMembers: ScorecardItem[] };
   alertRules: AlertRuleRow[];
   activeAlerts: ActiveAlert[];
   readiness: ReadinessItem[];
@@ -584,37 +584,19 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
   const openOrders = deliv.reduce((s, r) => s + r.open, 0), pastDeliveryDate = deliv.reduce((s, r) => s + r.late, 0);
   const withinDatePct = openOrders > 0 ? Math.round(((openOrders - pastDeliveryDate) / openOrders) * 100) : null;
 
-  // ---------------------------------------------------------------- scorecards: facts only, no invented scores
+  // ---------------------------------------------------------------- scorecards: each person's forecast against the target entered, nothing else
   const teamMembers: ScorecardItem[] = targets.map((t) => {
-    const d = deliv.find((x) => x.person.toLowerCase() === t.salesperson.toLowerCase());
-    const late = d?.late ?? 0;
+    const target = filter.targetMode === "aggressive" ? t.aggressiveInr : t.conservativeInr;
+    const done = t.attainmentPct;
     return {
-      name: t.salesperson, sub: t.company, status: late > 5 ? "red" : late > 0 ? "yellow" : "green",
+      name: t.salesperson, sub: t.company, status: done == null ? "neutral" : done >= 100 ? "green" : done >= 70 ? "yellow" : "red",
       metrics: [
-        { label: "Open / late orders", value: `${d?.open ?? 0} / ${late}` },
+        { label: "Target", value: target > 0 ? lakh(target) : "Not entered" },
         { label: "Forecast", value: lakh(t.forecastInr) },
-        { label: "Of target", value: t.attainmentPct == null ? "No target" : `${t.attainmentPct}%` },
+        { label: "Of target", value: done == null ? "-" : `${done}%` },
       ],
     };
   });
-  const salesPartners: ScorecardItem[] = suppliers.slice(0, 6).map((s) => ({
-    name: s.vendor, sub: "Supplier, last 12 months", status: "neutral",
-    metrics: [{ label: "Bills", value: String(s.bills) }, { label: "Spend", value: lakh(s.spendInr) }],
-  }));
-  const operations: ScorecardItem[] = [
-    {
-      name: "Dispatch & delivery", sub: "Open orders", status: pastDeliveryDate === 0 ? "green" : (withinDatePct ?? 0) >= 65 ? "yellow" : "red",
-      metrics: [{ label: "Open", value: String(openOrders) }, { label: "Past date", value: String(pastDeliveryDate) }, { label: "Within date", value: withinDatePct == null ? "-" : `${withinDatePct}%` }],
-    },
-    {
-      name: "Stock health", sub: `${stockCells.length} grade × size lines`, status: stockSummary.redCount === 0 ? "green" : "yellow",
-      metrics: [
-        { label: "Red / yellow / green", value: `${stockSummary.redCount} / ${stockSummary.yellowCount} / ${stockSummary.greenCount}` },
-        { label: "Over 6 months' cover", value: String(stockSummary.excessCount) },
-        { label: "No sale in a year", value: String(stockSummary.idleCount) },
-      ],
-    },
-  ];
 
   // ---------------------------------------------------------------- alerts (shown on screen; nothing is sent from here)
   const alertRows = await read<{ code: string; title: string; category: string; condition_summary: string; threshold_value: number | null; threshold_unit: string | null; cooldown_hours: number; channels: string[]; prompt_template: string; enabled: boolean }>("alert rules",
@@ -636,9 +618,6 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
         promptPreview: renderTemplate(tpl, { grade: c.grade, thickness_mm: c.thicknessMm, months_of_cover: c.monthsOfCover ?? 0, stock_kg: c.stockKg, lead_time_days: c.leadTimeDays, recommended_kg: c.recommendedOrderKg, days_of_stock: c.daysOfStock ?? 0 }),
       });
     }
-  }
-  if (pastDeliveryDate > 0 && on("ORDER_PAST_DELIVERY")) {
-    activeAlerts.push({ code: "ORDER_PAST_DELIVERY", severity: "red", title: `${pastDeliveryDate} open orders are past their delivery date`, detail: `${openOrders} orders are open in all.`, action: "Follow up", promptPreview: "" });
   }
   if (stockSummary.deadStock6mKg + stockSummary.deadStock1yKg > 0 && on("EXCESS_DEAD_STOCK")) {
     activeAlerts.push({
@@ -690,7 +669,7 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
     suppliers,
     deliveryHealth: { openOrders, pastDeliveryDate, withinDatePct, byPerson: deliv.map((r) => ({ salesperson: r.person, open: r.open, late: r.late })) },
     targets,
-    scorecards: { teamMembers, salesPartners, operations },
+    scorecards: { teamMembers },
     alertRules,
     activeAlerts,
     readiness,

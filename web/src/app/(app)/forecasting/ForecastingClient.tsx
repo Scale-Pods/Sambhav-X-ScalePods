@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Bell, CheckCircle2, Clock, Loader2, Save, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Loader2, Save, Sparkles } from "lucide-react";
 import { Badge, Card, Stat, Th, td } from "@/components/ui";
 import type { ForecastingSnapshot, SalesTargetRow, StockZone } from "@/lib/forecasting";
 
@@ -52,10 +52,6 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
   const [savingTarget, setSavingTarget] = useState<string | null>(null);
   const [targetMsg, setTargetMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const [alertRules, setAlertRules] = useState(initial.alertRules);
-  const [savingAlert, setSavingAlert] = useState<string | null>(null);
-  const [alertMsg, setAlertMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
   const errorOf = async (res: Response, fallback: string) => ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 
   async function applyFilters(nextMode = mode) {
@@ -72,7 +68,6 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
       const next = (await res.json()) as ForecastingSnapshot;
       setSnap(next);
       setTargets(next.targets);
-      setAlertRules(next.alertRules);
       setPrediction(null);
       router.replace(`/forecasting?${params.toString()}`, { scroll: false });
     } catch {
@@ -112,25 +107,11 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
     }
   }
 
-  async function saveRule(code: string, enabled: boolean, promptTemplate: string) {
-    setSavingAlert(code);
-    setAlertMsg(null);
-    try {
-      const res = await fetch("/api/forecast/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, enabled, promptTemplate }) });
-      if (res.ok) {
-        setAlertRules((prev) => prev.map((r) => (r.code === code ? { ...r, enabled, promptTemplate } : r)));
-        setAlertMsg({ ok: true, text: "Saved" });
-      } else setAlertMsg({ ok: false, text: await errorOf(res, "Not saved.") });
-    } finally {
-      setSavingAlert(null);
-    }
-  }
-
   const tabs: { id: TabId; label: string }[] = [
     { id: "stock", label: "Stock cover & ordering (P3, P10)" },
     { id: "forecast", label: "Forecast, targets & history (P1, P2)" },
     { id: "customers", label: "Customers, Dream 11 & funnel (P4–P7)" },
-    { id: "finance", label: "Money, sales, suppliers & delivery (P8–P12)" },
+    { id: "finance", label: "Money, sales & suppliers (P8–P11)" },
     { id: "scorecards", label: "Scorecards" },
     { id: "alerts", label: "Alerts & what is missing" },
   ];
@@ -203,7 +184,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
         <Stat label="Stock value (at purchase rate)" value={money(s.totalValueInr)} sub={s.totalValueInr == null ? `${kg(s.totalKg)} kg · purchase rates are for the owner and administrators` : `${kg(s.totalKg)} kg, rate known for ${s.valuedPct}% · interest ${money(s.monthlyInterestInr)}/month`} />
         <Stat label="Low stock lines" value={`${s.redCount} red`} tone="accent" sub={`${s.yellowCount} yellow · ${s.greenCount} green · ${s.excessCount} excess · ${s.idleCount} not sold in a year`} />
         <Stat label={`Forecast ${snap.quarterBounds.label}`} value={inrCompact(f.totalForecastInr)} sub={f.targetInr == null ? "No target entered" : `${mode} target ${inrCompact(f.targetInr)}`} />
-        <Stat label="Overdue from customers" value={inrCompact(snap.receivables.overdueInr)} sub={`Unpaid bills are ${snap.receivables.avgAgeDays ?? "-"} days old on average${snap.receivables.targetDebtorDays ? ` · target ${snap.receivables.targetDebtorDays}` : ""}`} />
+        <Stat label="Overdue from customers" value={inrCompact(snap.receivables.overdueInr)} sub={`Unpaid bills are ${snap.receivables.avgAgeDays ?? "-"} days old on average$`} />
       </div>
 
       <Card title="AI reading of these figures" aside={
@@ -339,12 +320,12 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
             <div>
               <table className="w-full text-left">
                 <thead className="border-b border-line bg-surface/50">
-                  <tr><Th>Person</Th><Th>Co.</Th><Th right>Conservative (₹)</Th><Th right>Aggressive (₹)</Th><Th right>New customers</Th><Th right>Debtor days</Th><Th right>Forecast</Th><Th info={false}>Action</Th></tr>
+                  <tr><Th>Person</Th><Th>Co.</Th><Th right>Conservative (₹)</Th><Th right>Aggressive (₹)</Th><Th right>Forecast</Th><Th info={false}>Action</Th></tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {targets.map((row, idx) => {
                     const key = `${row.company}-${row.salesperson}`;
-                    const num = (field_: "conservativeInr" | "aggressiveInr" | "newCustomersTarget" | "debtorDaysTarget", w: string) => (
+                    const num = (field_: "conservativeInr" | "aggressiveInr", w: string) => (
                       <input type="number" min={0} disabled={!canEdit} value={row[field_]} onChange={(e) => setTargets((p) => p.map((x, j) => (j === idx ? { ...x, [field_]: Number(e.target.value) } : x)))}
                         className={`${w} rounded border border-line bg-field px-2 py-1 text-right text-[0.86rem] disabled:opacity-60`} />
                     );
@@ -354,8 +335,6 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
                         <td className={td}><Badge>{row.company}</Badge></td>
                         <td className={td + " text-right"}>{num("conservativeInr", "w-28")}</td>
                         <td className={td + " text-right"}>{num("aggressiveInr", "w-28")}</td>
-                        <td className={td + " text-right"}>{num("newCustomersTarget", "w-16")}</td>
-                        <td className={td + " text-right"}>{num("debtorDaysTarget", "w-16")}</td>
                         <td className={td + " text-right font-semibold"}>{inrCompact(row.forecastInr)}{row.attainmentPct != null ? <span className="block text-[0.74rem] font-normal text-muted">{row.attainmentPct}% of target</span> : null}</td>
                         <td className={td}>
                           <button type="button" onClick={() => void saveTargetRow(row)} disabled={!canEdit || savingTarget === key} className="inline-flex items-center gap-1 rounded border border-line bg-card px-2.5 py-1 text-[0.78rem] font-semibold hover:border-brand disabled:opacity-50">
@@ -365,7 +344,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
                       </tr>
                     );
                   })}
-                  {targets.length === 0 && <Empty cols={8}>No one matches the filter.</Empty>}
+                  {targets.length === 0 && <Empty cols={6}>No one matches the filter.</Empty>}
                 </tbody>
               </table>
             </div>
@@ -496,47 +475,28 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
             </div>
             <Note>Rate per kg and delivery time per supplier are not recorded often enough to show.</Note>
           </Card>
-
-          <Card title="Open orders and delivery dates (P12)" aside={snap.deliveryHealth.withinDatePct == null ? null : <Badge tone={snap.deliveryHealth.pastDeliveryDate > 0 ? "warning" : "ok"}>{snap.deliveryHealth.withinDatePct}% within date</Badge>}>
-            <div>
-              <table className="w-full text-left">
-                <thead className="border-b border-line bg-surface/50"><tr><Th>Salesperson</Th><Th right>Open</Th><Th right>Past date</Th></tr></thead>
-                <tbody className="divide-y divide-line">
-                  {snap.deliveryHealth.byPerson.map((d) => <tr key={d.salesperson}><td className={td + " font-semibold"}>{d.salesperson}</td><td className={td + " text-right"}>{d.open}</td><td className={td + " text-right text-bad"}>{d.late}</td></tr>)}
-                </tbody>
-              </table>
-            </div>
-            <Note>On-time delivery of finished orders is not shown: their dispatch date is not compared with the promised date yet.</Note>
-          </Card>
         </div>
       )}
 
       {tab === "scorecards" && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          {[
-            { title: "Team", items: snap.scorecards.teamMembers },
-            { title: "Suppliers", items: snap.scorecards.salesPartners },
-            { title: "Operations", items: snap.scorecards.operations },
-          ].map((group) => (
-            <Card key={group.title} title={group.title}>
-              <div className="divide-y divide-line">
-                {group.items.map((item) => (
-                  <div key={`${item.name}-${item.sub}`} className="p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div><p className="font-semibold">{item.name}</p><p className="text-[0.76rem] text-muted">{item.sub}</p></div>
-                      {item.status !== "neutral" && <Badge tone={item.status === "green" ? "ok" : item.status === "yellow" ? "warning" : "error"}>{item.status === "green" ? "Good" : item.status === "yellow" ? "Watch" : "Act"}</Badge>}
-                    </div>
-                    <div className="mt-2.5 grid grid-cols-3 gap-2 text-[0.76rem]">
-                      {item.metrics.map((m) => (
-                        <div key={m.label} className="rounded bg-surface px-2 py-1"><span className="block text-muted">{m.label}</span><span className="font-semibold text-ink">{m.value}</span></div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+        <Card title={`Forecast against target, ${snap.quarterBounds.label}`}>
+          <div className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
+            {snap.scorecards.teamMembers.map((item) => (
+              <div key={`${item.name}-${item.sub}`} className="bg-card p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div><p className="font-semibold">{item.name}</p><p className="text-[0.76rem] text-muted">{item.sub}</p></div>
+                  {item.status !== "neutral" && <Badge tone={item.status === "green" ? "ok" : item.status === "yellow" ? "warning" : "error"}>{item.status === "green" ? "Good" : item.status === "yellow" ? "Watch" : "Act"}</Badge>}
+                </div>
+                <div className="mt-2.5 grid grid-cols-3 gap-2 text-[0.76rem]">
+                  {item.metrics.map((m) => (
+                    <div key={m.label} className="rounded bg-surface px-2 py-1"><span className="block text-muted">{m.label}</span><span className="font-semibold text-ink">{m.value}</span></div>
+                  ))}
+                </div>
               </div>
-            </Card>
-          ))}
-        </div>
+            ))}
+          </div>
+          <Note>Good: forecast is at or above the {mode} target. Watch: 70% to 99%. Act: below 70%.</Note>
+        </Card>
       )}
 
       {tab === "alerts" && (
@@ -556,36 +516,6 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
               {snap.activeAlerts.length === 0 && <p className="p-5 text-center text-muted">Nothing needs attention right now.</p>}
             </div>
             <Note>These are shown on this screen only. Nothing is sent by e-mail or WhatsApp yet.</Note>
-          </Card>
-
-          <Card title="Alert rules and message wording" aside={msg(alertMsg)}>
-            <div className="divide-y divide-line">
-              {alertRules.map((r) => (
-                <div key={r.code} className="space-y-2 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="flex items-center gap-2 font-semibold"><Bell className="h-4 w-4 text-brand" />{r.title}</p>
-                      <p className="text-[0.82rem] text-muted">{r.conditionSummary}</p>
-                    </div>
-                    <button type="button" disabled={!canEdit || savingAlert === r.code} onClick={() => void saveRule(r.code, !r.enabled, r.promptTemplate)}
-                      className={"rounded-md px-3 py-1 text-[0.8rem] font-semibold disabled:opacity-60 " + (r.enabled ? "bg-ok-soft text-ok" : "bg-surface text-muted")}>
-                      {r.enabled ? "On" : "Off"}
-                    </button>
-                  </div>
-                  <textarea disabled={!canEdit} value={r.promptTemplate} onChange={(e) => setAlertRules((prev) => prev.map((x) => (x.code === r.code ? { ...x, promptTemplate: e.target.value } : x)))}
-                    rows={2} className="w-full rounded-md border border-line bg-field p-2 text-[0.82rem] disabled:opacity-60" />
-                  {canEdit && (
-                    <div className="flex justify-end">
-                      <button type="button" disabled={savingAlert === r.code} onClick={() => void saveRule(r.code, r.enabled, r.promptTemplate)}
-                        className="inline-flex items-center gap-1 rounded border border-line bg-card px-2.5 py-1 text-[0.78rem] font-semibold hover:border-brand">
-                        <Save className="h-3 w-3" /> Save wording
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-              {alertRules.length === 0 && <p className="p-5 text-center text-muted">No alert rules are set up.</p>}
-            </div>
           </Card>
 
           <Card title="What the forecasts still need">
