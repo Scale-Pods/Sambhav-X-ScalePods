@@ -61,6 +61,16 @@ function walk(p: Part, out: Walked): Walked {
   return out;
 }
 
+// Our side: the firm's domains and the addresses of ours that are on Gmail.
+export const OUR_DOMAINS = ["sambhavpipes.com", "scalepods.co", "scalepods.tech"];
+export const OUR_ADDRESSES = ["sambhavpipes@gmail.com", "saisteelengg@gmail.com", "operations.spf@gmail.com"];
+export const isOurs = (address: string | null | undefined) => {
+  const a = (address ?? "").toLowerCase();
+  return OUR_ADDRESSES.includes(a) || OUR_DOMAINS.includes(a.split("@")[1] ?? "");
+};
+/** Words we use to turn an enquiry down. Such a conversation is not one to chase. */
+export const DECLINE = /unable to (provide (you )?(with )?a? ?quot|quote|supply)/i;
+
 /** `fetchBody` is only called for a body so large that Gmail hands it over separately. */
 export async function parseMail(m: Message & { snippet?: string }, ownAddress: string, fetchBody: (attachmentId: string) => Promise<string>): Promise<ParsedMail> {
   const w = walk(m.payload, { text: [], html: [], files: [], bigBodies: [] });
@@ -72,9 +82,13 @@ export async function parseMail(m: Message & { snippet?: string }, ownAddress: s
   const from = addresses(headerOf(m.payload, "from"))[0] ?? null;
   const headers: Record<string, string> = {};
   for (const h of m.payload.headers ?? []) if (KEEP_HEADERS.includes(h.name.toLowerCase())) headers[h.name.toLowerCase()] = clean(h.value, 500);
-  const direction = from === ownAddress.toLowerCase() ? "out" : "in"; // "out" only when the sender is the mailbox itself, whatever Gmail's labels say
+  const to = addresses(headerOf(m.payload, "to")), cc = addresses(headerOf(m.payload, "cc"));
+  // ours going out: sent by this mailbox, or by another address of ours to someone outside. A mail passed between our own people stays "in".
+  const direction = from === ownAddress.toLowerCase() || (isOurs(from) && [...to, ...cc].some((a) => !isOurs(a))) ? "out" : "in";
   // the text is not kept, so what the outcome queue looks for in it is noted now
   if (direction === "out" && /(quotation|our offer|best rate|price list)/i.test(body)) headers["x-quote-hint"] = "1";
+  // only what was written this time, not the conversation quoted underneath
+  if (direction === "out" && DECLINE.test(body.split(/\n\s*(?:>|On .{0,200}wrote:|From:\s)/)[0])) headers["x-declined"] = "1";
   const sent = Number(m.internalDate) || Date.parse(headerOf(m.payload, "date")) || 0;
   return {
     gmailMessageId: m.id,
@@ -82,8 +96,8 @@ export async function parseMail(m: Message & { snippet?: string }, ownAddress: s
     subject,
     direction,
     from,
-    to: addresses(headerOf(m.payload, "to")),
-    cc: addresses(headerOf(m.payload, "cc")),
+    to,
+    cc,
     sentAt: new Date(sent).toISOString(),
     snippet: clean(m.snippet || body || subject, 300),
     bodyText: body || null,

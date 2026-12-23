@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { serviceQuery } from "../db";
+import { OUR_ADDRESSES } from "./parse";
 import { readThread } from "./read";
 
 // The n8n flows that work on mail already in the database. Every function takes the mailbox ids it may touch.
@@ -15,7 +16,7 @@ import { readThread } from "./read";
 // The AI steps send mail text to Anthropic and cost money, so they run only when MAIL_AI_PIPELINE=on.
 
 // "our own people": the internal domains table, and the connected addresses themselves (two of them are gmail.com, which cannot be listed as a domain)
-const OURS = (col: string) => `(split_part(lower(${col}), '@', 2) in (select domain from public.mail_internal_domains) or lower(${col}) in (select lower(address) from public.mailboxes))`;
+const OURS = (col: string) => `(split_part(lower(${col}), '@', 2) in (select domain from public.mail_internal_domains) or lower(${col}) in (select lower(address) from public.mailboxes) or lower(${col}) in (${OUR_ADDRESSES.map((a) => `'${a}'`).join(", ")}))`;
 
 /** Subjects that read like an enquiry or tender. Buyer portals send these from no-reply and bulk addresses, so they are never set aside without a look. */
 export const ENQUIRY_SUBJECT = "(rfq|request for (a )?quot|quotation request|enquir|inquir|\\ytender|e-?procurement)";
@@ -370,12 +371,21 @@ export async function queueOutcomes(boxIds: string[]): Promise<number> {
       returning t.id`, [boxIds])).length;
 }
 
+/** Subjects that are about an order already placed, our own purchases or paperwork: not a lead to chase. */
+export const PAPERWORK_SUBJECT = "(invoice|e-?way|dispatch|purchase order|\\ydo no\\y|\\ylr copy|payment|ledger|statement|registration)";
+
 export async function dailyStatus(boxIds: string[]): Promise<void> {
   await serviceQuery(
     `update public.mail_threads t set lead_status = x.new_status, lead_status_at = now() from (
        select th.id, case
          when th.category in ('customer_inquiry', 'customer_order_ops') and th.archived_at is null and th.completed_at is null
           and coalesce(c.outcome, '') not in ('won', 'lost') and th.last_direction = 'out'
+          and coalesce(th.subject, '') !~* '${PAPERWORK_SUBJECT}'
+          -- the last mail went to someone outside, and was not us turning the enquiry down
+          and exists (select 1 from (select m.to_addresses, m.cc_addresses, m.message_headers from public.mail_messages m
+                       where m.thread_id = th.id order by m.sent_at desc limit 1) l
+                       where not coalesce(l.message_headers ? 'x-declined', false)
+                         and exists (select 1 from unnest(coalesce(l.to_addresses, '{}') || coalesce(l.cc_addresses, '{}')) a where not ${OURS("a")}))
          then case
            when (th.quote_no is not null or c.outcome is not null) and th.last_out_at < now() - (select value from public.mail_settings where key = 'dead_lead_days') * interval '1 day' then 'dead_lead'
            when th.last_out_at < now() - (select value from public.mail_settings where key = 'follow_up_days') * interval '1 day' then 'needs_follow_up'
