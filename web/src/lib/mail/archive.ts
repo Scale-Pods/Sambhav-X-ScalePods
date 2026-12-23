@@ -28,7 +28,7 @@ export type ArchiveResult = { address: string; stored: number; skipped?: number;
 /** A problem with Gmail or the database as a whole (a refusal, a timeout, a lost connection): the run stops and the next one carries on. Anything else is one mail's own trouble. */
 const WHOLE_RUN = /said (401|403|429|5\d\d)|fetch failed|timeout|timed out|ECONN|ENOTFOUND|EAI_AGAIN|Connection terminated|too many clients|MAIL_TOKEN_KEY|is not set/i;
 
-async function storeMessage(box: ArchiveBox, token: string, id: string): Promise<boolean> {
+export async function storeMessage(box: ArchiveBox, token: string, id: string): Promise<boolean> {
   let m: Message & { labelIds?: string[]; snippet?: string };
   try {
     m = await withRetry(() => gmail(token, `/messages/${id}`, { format: "full" }), box.id);
@@ -40,10 +40,12 @@ async function storeMessage(box: ArchiveBox, token: string, id: string): Promise
   const p = await parseMail(m, box.address, async (a) => (await withRetry(() => gmail<{ data?: string }>(token, `/messages/${id}/attachments/${a}`), box.id)).data ?? "");
   const files = p.files.map((f) => ({ filename: clean(f.filename), mime_type: f.mime, file_size: f.size }));
 
-  await serviceQuery(
+  // a mail outside the conversation's known dates empties first_message_at: that is how finalizeThreads knows to work the dates out again
+  const save = () => serviceQuery(
     `with thr as (
        insert into public.mail_threads (mailbox_id, gmail_thread_id, subject, classify_status) values ($1::uuid, $2, $3, 'pending')
-       on conflict (mailbox_id, gmail_thread_id) do update set subject = coalesce(public.mail_threads.subject, excluded.subject)
+       on conflict (mailbox_id, gmail_thread_id) do update set subject = coalesce(public.mail_threads.subject, excluded.subject),
+         first_message_at = case when $9::timestamptz < public.mail_threads.first_message_at or $9::timestamptz > public.mail_threads.last_message_at then null else public.mail_threads.first_message_at end
        returning id)
      insert into public.mail_messages (thread_id, gmail_message_id, direction, from_address, to_addresses, cc_addresses, sent_at, message_headers, has_attachments, attachments)
      select thr.id, $4, $5::mail_direction, $6, array(select jsonb_array_elements_text($7::jsonb)), array(select jsonb_array_elements_text($8::jsonb)),
@@ -52,6 +54,8 @@ async function storeMessage(box: ArchiveBox, token: string, id: string): Promise
     [box.id, p.gmailThreadId, p.subject, p.gmailMessageId, p.direction, p.from, JSON.stringify(p.to), JSON.stringify(p.cc), p.sentAt,
      JSON.stringify(p.headers), files.length > 0, JSON.stringify(files)],
   );
+  // two mails of one new conversation saved at the same moment: the second is refused once, and goes in on a second try
+  try { await save(); } catch (e) { if ((e as { code?: string }).code !== "23505") throw e; await save(); }
   return true;
 }
 
