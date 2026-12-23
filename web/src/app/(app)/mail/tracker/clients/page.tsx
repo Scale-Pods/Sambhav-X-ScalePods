@@ -27,12 +27,12 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { label: "Client", cell: (r) => <Link href={`/mail/tracker/clients/${r.id}`} className="font-semibold text-brand hover:underline">{r.name}</Link> },
     { label: "Company", cell: (r) => r.company },
     { label: "City", cell: (r) => [r.city, r.country].filter(Boolean).join(", ") },
-    { label: "Contacts", cell: (r) => r.contacts },
+    { label: "Contacts", cell: (r) => <span className="block lg:min-w-[14rem]">{r.contacts}</span> },
     { label: "Inquiries", right: true, cell: (r) => r.inquiries },
     { label: "Won", right: true, cell: (r) => r.won },
     { label: "Lost", right: true, cell: (r) => r.lost },
     { label: "No reply", right: true, cell: (r) => r.no_reply },
-    { label: "Last contact", cell: (r) => day(r.last_contact) },
+    { label: "Last contact", nowrap: true, cell: (r) => day(r.last_contact) },
     { label: "Owner", cell: (r) => r.owner },
   ];
   return (
@@ -60,7 +60,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         <button className="rounded-md bg-brand px-3.5 py-1.5 text-[0.85rem] font-medium text-white hover:bg-brand-dark">Show</button>
       </form>
       <Card title="Clients found in mail">
-        <PayTable cols={cols} rows={d.rows} empty="No clients yet. They appear once mail has been analysed and the daily run has passed." />
+        <PayTable wholeWords cols={cols} rows={d.rows} empty="No clients yet. They appear once mail has been analysed and the daily run has passed." />
         <ListFooter total={d.total} page={f.page} pages={d.pages} size={PAGE} hrefFor={(n) => link({ page: n })} format={(v) => String(v)} />
       </Card>
     </>

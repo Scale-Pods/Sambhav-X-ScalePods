@@ -129,6 +129,9 @@ table:not(.no-grid) tr { border-color: var(--grid); }
    long word too, when it must) instead of pushing the table wider; below 1280px even cells marked "no wrap" wrap, except numbers. */
 main table { max-width: 100%; }
 main table :is(td, th) { overflow-wrap: anywhere; }
+/* For a table with one very long column (the clients list's contacts): words break only when they must, so that column cannot squeeze the
+   others down to one letter a line. */
+main table.whole-words :is(td, th) { overflow-wrap: break-word; }
 @media (max-width: 1279px) {
   main table :is(td, th).whitespace-nowrap:not(.num), main table :is(td, th).truncate:not(.num) { white-space: normal; }
 }

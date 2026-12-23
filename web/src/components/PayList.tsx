@@ -21,7 +21,7 @@ export { day };
  * on smaller screens each row becomes a card. With `list` (the list's name for the server) or `values` (for a short list filtered in memory),
  * every column that has a `key` gets a Google-Sheets-style menu to sort and filter it.
  */
-export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]> }) {
+export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values, wholeWords }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]>; wholeWords?: boolean }) {
   const menus = Boolean(list || values);
   const wide = cols.length > 9;
   const cell = wide ? "px-2.5 py-2 text-[0.86rem]" : td;
@@ -53,7 +53,7 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
           </div>
         ))}
       </div>
-      <table className={(wide ? "hidden lg:table" : "hidden sm:table") + " w-full"}>
+      <table className={(wide ? "hidden lg:table" : "hidden sm:table") + " w-full" + (wholeWords ? " whole-words" : "")}>
         <thead className="border-b border-line bg-surface/60">
           <tr>{cols.map((c) => <Th key={c.label} right={c.right} info={c.info} term={c.label} className={wide ? "px-2.5" : ""}>{head(c)}</Th>)}</tr>
         </thead>
