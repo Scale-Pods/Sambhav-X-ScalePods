@@ -87,7 +87,6 @@ const PAGES: AppPage[] = [
   { path: "/orders", title: "Orders and dispatch", what: "customer orders, open and late orders", who: "admin" },
   { path: "/orders/list", title: "Order list", what: "every order with status and delivery date", who: "admin" },
   { path: "/orders/vehicles", title: "Vehicle register", what: "trips and tonnes sent by month and plot", who: "admin" },
-  { path: "/quotations", title: "Quotations", what: "quotation builder (coming soon)", who: "admin" },
   { path: "/mail", title: "Mail and leads", what: "mail waiting, quotes with no follow-up, IndiaMART leads", who: "admin" },
   { path: "/mail/inbox", title: "Mail inbox", what: "mails waiting for a reply", who: "admin" },
   { path: "/mail/quotations", title: "Quotations sent", what: "quotations and their follow-up", who: "admin" },

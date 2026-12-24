@@ -122,7 +122,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
         <Stat label="Stock value (at purchase rate)" value={money(s.totalValueInr)} sub={s.totalValueInr == null ? `${kg(s.totalKg)} kg · purchase rates are for the owner and administrators` : `${kg(s.totalKg)} kg, rate known for ${s.valuedPct}% · interest ${money(s.monthlyInterestInr)}/month`} />
         <Stat label="Low stock lines" value={`${s.redCount} red`} tone="accent" sub={`${s.yellowCount} yellow · ${s.greenCount} green · ${s.excessCount} excess · ${s.idleCount} not sold in a year`} />
         <Stat label={`Forecast ${snap.quarterBounds.label}`} value={inrCompact(f.totalForecastInr)} sub={f.targetInr == null ? "No target entered" : `${mode} target ${inrCompact(f.targetInr)}`} />
-        <Stat label="Overdue from customers" value={inrCompact(snap.receivables.overdueInr)} sub={`Unpaid bills are ${snap.receivables.avgAgeDays ?? "-"} days old on average$`} />
+        <Stat label="Overdue from customers" value={inrCompact(snap.receivables.overdueInr)} sub={`Unpaid bills are ${snap.receivables.avgAgeDays ?? "-"} days old on average`} />
       </div>
 
       <Card title="AI reading of these figures" aside={
