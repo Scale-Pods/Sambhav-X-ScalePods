@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Clock, Loader2, Save, Sparkles } from "lucide-react";
+import { AlertTriangle, Loader2, Save, Sparkles } from "lucide-react";
 import { Badge, Card, Stat, Th, td } from "@/components/ui";
 import type { ForecastingSnapshot, SalesTargetRow, StockZone } from "@/lib/forecasting";
 
@@ -30,19 +29,11 @@ const Note = ({ children }: { children: React.ReactNode }) => <p className="bord
 const Empty = ({ cols, children }: { cols: number; children: React.ReactNode }) => <tr><td colSpan={cols} className="p-6 text-center text-muted">{children}</td></tr>;
 
 export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSnapshot; canEdit: boolean }) {
-  const router = useRouter();
   const [snap, setSnap] = useState<ForecastingSnapshot>(initial);
   const [tab, setTab] = useState<TabId>("stock");
   const [allStock, setAllStock] = useState(false);
 
-  const [fyQuarter, setFyQuarter] = useState(initial.filter.fyQuarter);
-  const [company, setCompany] = useState(initial.filter.company);
-  const [salesperson, setSalesperson] = useState(initial.filter.salesperson ?? "");
-  const [grade, setGrade] = useState(initial.filter.grade ?? "");
-  const [thickness, setThickness] = useState(initial.filter.thicknessMm != null ? String(initial.filter.thicknessMm) : "");
-  const [customer, setCustomer] = useState(initial.filter.customer ?? "");
-  const [mode, setMode] = useState(initial.filter.targetMode);
-  const [loading, setLoading] = useState(false);
+  const { fyQuarter, company, targetMode: mode } = snap.filter;
   const [problem, setProblem] = useState<string | null>(null);
 
   const [predicting, setPredicting] = useState(false);
@@ -54,26 +45,23 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
 
   const errorOf = async (res: Response, fallback: string) => ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 
-  async function applyFilters(nextMode = mode) {
-    setLoading(true);
-    setProblem(null);
+  /** The figures again, for the same view, after a target is saved. */
+  async function reload() {
+    const { salesperson, grade, thicknessMm, customer } = snap.filter;
+    const params = new URLSearchParams({ q: fyQuarter, company, mode });
+    if (salesperson) params.set("salesperson", salesperson);
+    if (grade) params.set("grade", grade);
+    if (thicknessMm != null) params.set("thickness", String(thicknessMm));
+    if (customer) params.set("customer", customer);
     try {
-      const params = new URLSearchParams({ q: fyQuarter, company, mode: nextMode });
-      if (salesperson) params.set("salesperson", salesperson);
-      if (grade) params.set("grade", grade);
-      if (thickness) params.set("thickness", thickness);
-      if (customer) params.set("customer", customer);
       const res = await fetch(`/api/forecast?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) { setProblem(await errorOf(res, "The figures could not be loaded.")); return; }
       const next = (await res.json()) as ForecastingSnapshot;
       setSnap(next);
       setTargets(next.targets);
       setPrediction(null);
-      router.replace(`/forecasting?${params.toString()}`, { scroll: false });
     } catch {
       setProblem("The figures could not be loaded. Check the connection and try again.");
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -99,7 +87,7 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
     try {
       const res = await fetch("/api/forecast/targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(row) });
       if (res.ok) {
-        await applyFilters();
+        await reload();
         setTargetMsg({ ok: true, text: `Saved target for ${row.salesperson} (${row.company})` });
       } else setTargetMsg({ ok: false, text: await errorOf(res, "Not saved.") });
     } finally {
@@ -113,66 +101,16 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
     { id: "customers", label: "Customers, Dream 11 & funnel (P4–P7)" },
     { id: "finance", label: "Money, sales & suppliers (P8–P11)" },
     { id: "scorecards", label: "Scorecards" },
-    { id: "alerts", label: "Alerts & what is missing" },
+    { id: "alerts", label: "Alerts" },
   ];
 
   const s = snap.stockSummary;
   const f = snap.nextQuarterForecast;
   const cells = allStock ? snap.stockCells : snap.stockCells.slice(0, SHOWN);
-  const field = "mt-1 w-full rounded-md border border-line bg-field px-2.5 py-1.5 text-[0.86rem] text-ink";
   const msg = (m: { ok: boolean; text: string } | null) => (m ? <span className={"text-[0.82rem] font-semibold " + (m.ok ? "text-ok" : "text-bad")}>{m.text}</span> : null);
 
   return (
     <div className="space-y-6">
-      <Card className="p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-          <label className="text-[0.76rem] font-semibold text-muted">
-            Forecast quarter
-            <select value={fyQuarter} onChange={(e) => setFyQuarter(e.target.value)} className={field}>
-              {snap.quarters.map((qtr) => <option key={qtr} value={qtr}>{qtr}</option>)}
-            </select>
-          </label>
-          <label className="text-[0.76rem] font-semibold text-muted">
-            Company
-            <select value={company} onChange={(e) => setCompany(e.target.value as "BOTH" | "SPF" | "SAI")} className={field}>
-              <option value="BOTH">Both (SPF + Sai)</option>
-              <option value="SPF">SPF only</option>
-              <option value="SAI">Sai Steel only</option>
-            </select>
-          </label>
-          <label className="text-[0.76rem] font-semibold text-muted">
-            Salesperson
-            <select value={salesperson} onChange={(e) => setSalesperson(e.target.value)} className={field}>
-              <option value="">Everyone</option>
-              {snap.persons.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </label>
-          <label className="text-[0.76rem] font-semibold text-muted">
-            Grade (stock)
-            <input value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="e.g. GR 11" className={field} />
-          </label>
-          <label className="text-[0.76rem] font-semibold text-muted">
-            Thickness (mm)
-            <input value={thickness} onChange={(e) => setThickness(e.target.value)} placeholder="e.g. 16" type="number" className={field} />
-          </label>
-          <label className="text-[0.76rem] font-semibold text-muted">
-            Customer
-            <input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Any customer" className={field} />
-          </label>
-          <div className="flex flex-col justify-end gap-1.5">
-            <div className="flex rounded-md border border-line bg-surface p-0.5 text-[0.78rem]">
-              {(["conservative", "aggressive"] as const).map((m) => (
-                <button key={m} type="button" onClick={() => { setMode(m); void applyFilters(m); }}
-                  className={"flex-1 rounded py-1 font-semibold capitalize " + (mode === m ? "bg-card text-brand shadow-sm" : "text-muted")}>{m}</button>
-              ))}
-            </div>
-            <button type="button" onClick={() => void applyFilters()} disabled={loading} className="inline-flex items-center justify-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-[0.84rem] font-semibold text-white hover:bg-brand-dark disabled:opacity-60">
-              {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Apply
-            </button>
-          </div>
-        </div>
-      </Card>
-
       {problem && <Card className="border-bad p-4 text-[0.9rem] text-bad">{problem}</Card>}
       {snap.warnings.length > 0 && (
         <Card className="p-4 text-[0.9rem] text-warn">
@@ -516,23 +454,6 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
               {snap.activeAlerts.length === 0 && <p className="p-5 text-center text-muted">Nothing needs attention right now.</p>}
             </div>
             <Note>These are shown on this screen only. Nothing is sent by e-mail or WhatsApp yet.</Note>
-          </Card>
-
-          <Card title="What the forecasts still need">
-            <div className="divide-y divide-line">
-              {snap.readiness.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-4 px-5 py-3 text-[0.88rem]">
-                  <div>
-                    <p className="font-semibold">{item.id}. {item.item}</p>
-                    <p className="text-[0.78rem] text-muted">{item.why} · {item.owner} · {item.detail}</p>
-                  </div>
-                  <Badge tone={item.status === "ready" ? "ok" : item.status === "partial" ? "warning" : "neutral"}>
-                    {item.status === "ready" ? <CheckCircle2 className="mr-1 h-3 w-3" /> : <Clock className="mr-1 h-3 w-3" />}
-                    {item.status}
-                  </Badge>
-                </div>
-              ))}
-            </div>
           </Card>
         </div>
       )}
