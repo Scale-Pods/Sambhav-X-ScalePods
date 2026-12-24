@@ -328,11 +328,12 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
                   {snap.futureTopCustomers.map((fc) => (
                     <li key={fc.customer} className="flex items-center justify-between gap-3 px-5 py-3 text-[0.88rem]">
                       <p className="font-semibold">{fc.customer}</p>
-                      <span className="shrink-0 text-muted">{fc.recentQuotes} quotations in 90 days (before: {fc.earlierQuotes})</span>
+                      <span className="shrink-0 text-muted">{fc.recentEnquiries} enquiries in 90 days (before: {fc.earlierEnquiries})</span>
                     </li>
                   ))}
                   {snap.futureTopCustomers.length === 0 && <li className="p-5 text-center text-muted">No customer outside the top 10 is enquiring more than before.</li>}
                 </ul>
+                <Note>From your mail: companies that sent more enquiries in the last 90 days than in the 90 before. Your top 10 customers by sales are left out.</Note>
               </Card>
             </div>
           </div>

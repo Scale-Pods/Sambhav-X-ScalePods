@@ -208,7 +208,7 @@ export interface ForecastingSnapshot {
   stockCells: StockCell[];
   // Parameters 4 & 5
   topCustomers: { customer: string; salesInr: number; invoices: number; lastInvoice: string | null; owedInr: number; overdueDays: number | null }[];
-  futureTopCustomers: { customer: string; recentQuotes: number; earlierQuotes: number }[];
+  futureTopCustomers: { customer: string; recentEnquiries: number; earlierEnquiries: number }[];
   // Parameter 6
   dream11: Dream11Account[];
   // Parameter 7
@@ -501,15 +501,28 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
     const o = owedOf.get(c.client.toUpperCase());
     return { customer: c.client, salesInr: c.sales, invoices: c.invoices, lastInvoice: c.last, owedInr: o?.owed ?? 0, overdueDays: o ? o.od : null };
   });
-  const rising = await read<{ client_name: string; recent: number; earlier: number }>("rising enquiries", `
-    select client_name, count(*) filter (where quoted_at >= $1::date - 90)::int recent, count(*) filter (where quoted_at < $1::date - 90)::int earlier
-      from public.v_quotations where client_name is not null and quoted_at >= $1::date - 180 and ($2::text is null or client_name ilike $2)
-     group by client_name having count(*) filter (where quoted_at >= $1::date - 90) >= 3
-       and count(*) filter (where quoted_at >= $1::date - 90) > count(*) filter (where quoted_at < $1::date - 90)
-     order by 2 desc limit 20`, [today, cust]);
-  const topNames = new Set(topCustomers.slice(0, 10).map((t) => t.customer.toUpperCase()));
-  const futureTopCustomers = rising.filter((r) => !topNames.has(r.client_name.toUpperCase())).slice(0, 5)
-    .map((r) => ({ customer: r.client_name, recentQuotes: r.recent, earlierQuotes: r.earlier }));
+  // companies asking more than before, counted from the mail: one per enquiry conversation, however many people or mailboxes it reached
+  const rising = await read<{ name: string; recent: number; earlier: number }>("rising enquiries", `
+    with e as (
+      select t.party_id, coalesce(nullif(regexp_replace(regexp_replace(lower(t.subject),
+               '(quotation\\s*no\\.?\\s*[-:]?\\s*\\d+\\w*|<external>|\\[external\\]|\\y(re|fw|fwd)\\s*:)', '', 'g'), '[^a-z0-9]', '', 'g'), ''), t.id::text) k,
+             min(t.first_message_at) at
+        from public.mail_threads t
+       where t.category = 'customer_inquiry' and t.party_id is not null and t.last_inbound_at is not null and t.first_message_at >= $1::date - 180
+         and coalesce(t.subject, '') !~* '(invoice|e-?way|dispatch|purchase order|payment|ledger|statement|registration)'
+       group by 1, 2
+    )
+    select p.name, count(*) filter (where e.at >= $1::date - 90)::int recent, count(*) filter (where e.at < $1::date - 90)::int earlier
+      from e join public.parties p on p.id = e.party_id
+     where $2::text is null or p.name ilike $2
+     group by p.id, p.name having count(*) filter (where e.at >= $1::date - 90) >= 3
+        and count(*) filter (where e.at >= $1::date - 90) > count(*) filter (where e.at < $1::date - 90)
+     order by 2 desc limit 30`, [today, cust]);
+  // the sheets and the mail spell company names differently ("Pvt Ltd", "Private Limited"), so the legal words are left out when comparing
+  const company = (s: string) => s.toUpperCase().replace(/\b(PRIVATE|PVT|LIMITED|LTD|LLP|INDIA|COMPANY|CO)\b/g, "").replace(/[^A-Z0-9]/g, "");
+  const topNames = topCustomers.slice(0, 10).map((t) => company(t.customer)).filter((x) => x.length >= 4);
+  const futureTopCustomers = rising.filter((r) => !topNames.some((t) => company(r.name).startsWith(t) || t.startsWith(company(r.name)))).slice(0, 5)
+    .map((r) => ({ customer: r.name, recentEnquiries: r.recent, earlierEnquiries: r.earlier }));
 
   // ---------------------------------------------------------------- Parameter 6: Dream 11 (4 grow, 4 win back, 3 crack), each by a stated rule
   const grow = await read<{ client: string; person: string | null; recent: number; invoices: number }>("accounts to grow", `
