@@ -315,12 +315,12 @@ export function ForecastingClient({ initial, canEdit }: { initial: ForecastingSn
 
             <div className="space-y-6">
               <Card title={`Enquiry → quotation → order, last ${snap.funnel.days} days`}>
-                <div className="grid grid-cols-2 gap-3 p-5 text-center sm:grid-cols-4">
-                  {([["Leads", snap.funnel.leads], ["Quotations", snap.funnel.quotations], ["Orders", snap.funnel.orders], ["Quotes marked won", snap.funnel.quotesMarkedWon]] as const).map(([label, v]) => (
+                <div className="grid grid-cols-3 gap-3 p-5 text-center">
+                  {([["Leads", snap.funnel.leads], ["Quotations", snap.funnel.quotations], ["Orders", snap.funnel.orders]] as const).map(([label, v]) => (
                     <div key={label} className="rounded-lg bg-surface p-3"><p className="text-[0.72rem] uppercase text-muted">{label}</p><p className="mt-1 font-display text-xl font-bold">{kg(v)}</p></div>
                   ))}
                 </div>
-                <Note>These are separate counts, not one trail: quotations are rarely marked won or lost, so a conversion rate cannot be worked out yet.</Note>
+                <Note>These are separate counts, not one trail, so they do not give a conversion rate.</Note>
               </Card>
 
               <Card title="Rising enquirers">
