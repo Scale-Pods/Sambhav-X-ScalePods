@@ -91,6 +91,8 @@ TABS: list[tuple[str, str, str]] = [
     ("Added in the app", "invoices, bills and payments entered in the app, not in any sheet",
      "select kind, entity, doc_no, doc_date, party, amount, credit_days, tds, category, person, salesperson, po_no, broker, purchased_for, note, file_name, created_at from public.pay_entries order by created_at"),
     ("Marked in the app", "money marked received or paid in the app", "select side, entity, party, invoice_no, amount, paid_on, created_at from public.pay_payments order by created_at"),
+    ("Orders added in the app", "customer orders typed into the app, one row per item",
+     "select o.order_no, o.company, o.order_date, o.client, o.salesperson, o.po_no, o.delivery_location, o.etd, l.sr_no, l.grade, l.size, l.qty, l.unit, l.rate, l.material, l.plot, l.instructions, l.done as sent, o.transporter, o.vehicle_no, o.transport_terms, o.documents, o.people_needed, o.weighing, o.packing, o.loading, o.freight, o.extra_charges, o.tests, o.lab, o.inspection, o.third_party_testing, o.sample_cutting, o.file_name, o.created_at from public.app_orders o join public.app_order_lines l on l.order_id = o.id order by o.seq, l.sr_no"),
     ("Mill invoices", "the mill's invoices entered in the app", "select po_no, invoice_no, invoice_date, vehicle_no, total_kg, file_name, uploaded_at from public.mill_invoices order by uploaded_at"),
 ]
 README = "README"

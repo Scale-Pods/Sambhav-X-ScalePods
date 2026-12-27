@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
 const TABS: [string, string][] = [["/orders", "Overview"], ["/orders/list", "All orders"], ["/orders/fms", "Dispatch FMS"], ["/orders/vehicles", "Vehicle register"]];
+const ADD: [string, string] = ["/orders/new", "Add order"];
 const KEEP = ["entity", "p", "from", "to"];
 
 /** The sections of Orders and dispatch. The company and period choice follows you from tab to tab. */
-export function OrderTabs() {
+export function OrderTabs({ canAdd = false }: { canAdd?: boolean }) {
   const path = usePathname();
   const sp = useSearchParams();
   const keep = new URLSearchParams();
@@ -15,8 +16,8 @@ export function OrderTabs() {
   const qs = keep.toString() ? "?" + keep.toString() : "";
   return (
     <nav className="mb-6 flex flex-wrap gap-x-6 gap-y-1 border-b border-line" aria-label="Orders and dispatch">
-      {TABS.map(([href, label]) => {
-        const on = href === "/orders" ? path === "/orders" : href === "/orders/list" ? path === href || /^\/orders\/\d/.test(path) : path === href || path.startsWith(href + "/");
+      {(canAdd ? [...TABS, ADD] : TABS).map(([href, label]) => {
+        const on = href === "/orders" ? path === "/orders" : href === "/orders/list" ? path === href || /^\/orders\/(\d|APP-)/.test(path) : path === href || path.startsWith(href + "/");
         return (
           <Link key={href} href={href + qs} aria-current={on ? "page" : undefined}
             className={"border-b-2 px-1 pb-3 text-[0.95rem] font-semibold transition-colors " + (on ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink")}>

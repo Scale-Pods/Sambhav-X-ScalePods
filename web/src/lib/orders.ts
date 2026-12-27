@@ -31,6 +31,7 @@ export type OrderRow = {
   order_no: string; order_no_num: number | null; company: string | null; salesperson: string | null; po_no: string | null; client: string | null; delivery_location: string | null;
   order_date: string | null; etd: string | null; po_url: string | null; lines: string; done_lines: string; status: string; grades: string | null; material: string | null;
   transporters: string | null; vehicles: string | null; has_testing: boolean | null;
+  app_order_id: string | null; // set for an order typed into the app, null for one from the sheet
 };
 
 function orderWhere(p: OrderParams, withPeriod = true) {
@@ -46,7 +47,7 @@ export function ordersList(p: OrderParams): Promise<Page<OrderRow>> {
   if (p.show === "open") w.and("status = 'Open'");
   if (p.show === "complete") w.and("status = 'Complete'");
   if (p.show === "late") w.and(`status = 'Open' and etd < ${w.p(todayIST())}::date`);
-  return list<OrderRow>("v_orders", w, "order_no_num desc nulls last, order_no desc", p, "lines");
+  return list<OrderRow>("v_orders", w, "entered_at desc nulls last, order_no_num desc nulls last, order_no desc", p, "lines");
 }
 
 export async function orderDetail(no: string) {
@@ -55,6 +56,34 @@ export async function orderDetail(no: string) {
     q<Record<string, string | boolean | null>>(`select * from public.v_order_lines where order_no = $1 order by case when sr_no ~ '^[0-9]+$' then sr_no::int end nulls last, row_no`, [no]),
   ]);
   return { order: o[0] ?? null, lines };
+}
+
+/** Who entered an order typed into the app, and when. */
+export async function appOrderBy(id: string) {
+  const [r] = await q<{ full_name: string | null; created_at: string }>(
+    `select s.full_name, to_char(o.created_at at time zone 'Asia/Kolkata', 'DD Mon YYYY') created_at from public.app_orders o left join public.staff s on s.id = o.created_by where o.id = $1`, [id]);
+  return r ?? null;
+}
+
+export type OrderFormOptions = { salespeople: string[]; clients: string[]; places: string[]; grades: string[]; transporters: string[]; labs: string[]; people: string[] };
+
+/** Suggestions for the order form, taken from the last year and a half of orders, most used first. */
+export async function orderFormOptions(): Promise<OrderFormOptions> {
+  const rows = await q<{ k: string; v: string }>(
+    `with l as (select * from public.v_order_lines where order_date >= current_date - 550),
+     t as (select 'salespeople' k, btrim(salesperson) v from l union all select 'clients', btrim(client) from l union all select 'places', upper(btrim(delivery_location)) from l
+           union all select 'grades', upper(btrim(grade)) from l union all select 'transporters', upper(btrim(transporter)) from l union all select 'labs', btrim(lab) from l
+           union all select 'people', initcap(btrim(x)) from l, unnest(string_to_array(people_needed, ',')) x)
+     select k, max(v) v from t where v is not null and upper(v) not in ('', 'NA', 'N/A', 'NO', 'NIL', '-', 'PENDING', 'PENIDNG') group by k, upper(v) order by k, count(*) desc`);
+  const of = (k: string, max: number) => rows.filter((r) => r.k === k).map((r) => r.v).slice(0, max);
+  // "Sagar" is left out when "Sagar Chauhan" is in the list
+  const names = of("salespeople", 20);
+  return {
+    salespeople: names.filter((n) => n.includes(" ") || !names.some((m) => m.toLowerCase().startsWith(n.toLowerCase() + " "))),
+    clients: of("clients", 600), places: of("places", 100), grades: of("grades", 80), transporters: of("transporters", 60), labs: of("labs", 10),
+    // the people who load most often; a short form ("Vena" for Venaram) is left out
+    people: of("people", 12).filter((n, _, all) => !all.some((m) => m !== n && m.toLowerCase().startsWith(n.toLowerCase()))).slice(0, 8),
+  };
 }
 
 export async function orderOverview(p: OrderParams) {

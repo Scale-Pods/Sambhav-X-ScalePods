@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { Lock } from "lucide-react";
-import { canSeeBusiness, currentStaff } from "@/lib/auth";
+import { canSeeBusiness, canUploadDocs, currentStaff } from "@/lib/auth";
 import { OrderTabs } from "@/components/OrderTabs";
 import { Card, PageHeader, Skeleton } from "@/components/ui";
 
@@ -8,8 +8,8 @@ export default function OrdersLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <PageHeader
-        title="Orders and dispatch" help="Open means at least one order line has not been sent; Complete means every line has. Orders come from the order form (Dispatch FMS sheet). The vehicle register shows what left the yard."
-        hint="Customer orders from your order form and Dispatch FMS sheet, which ones are still open, and the vehicle register. A read-only copy of the sheet, refreshed a few times a day; keep entering orders in the form for now."
+        title="Orders and dispatch" help="Open means at least one order line has not been sent; Complete means every line has. Orders come from the order form (Dispatch FMS sheet), and can also be typed in under Add order. The vehicle register shows what left the yard."
+        hint="Customer orders from your order form and Dispatch FMS sheet, which ones are still open, and the vehicle register. The sheet is copied in a few times a day and is never changed. Enter each order once: in the order form or under Add order."
       />
       <Suspense fallback={<Card><Skeleton rows={8} /></Card>}>
         <Gate>{children}</Gate>
@@ -26,7 +26,7 @@ async function Gate({ children }: { children: ReactNode }) {
   }
   return (
     <>
-      <Suspense fallback={null}><OrderTabs /></Suspense>
+      <Suspense fallback={null}><OrderTabs canAdd={canUploadDocs(me?.role)} /></Suspense>
       {children}
     </>
   );

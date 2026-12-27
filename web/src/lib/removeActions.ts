@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { call, userMessage } from "@/lib/db";
 
 // Every "Remove" button in the app comes through here, and so does its Undo. Who may remove what is decided by the database
-// (migrations 20261228100000 and 20261229100000), which also keeps what was removed long enough to put it back.
+// (migrations 20261228100000, 20261229100000 and 20261231100000), which also keeps what was removed long enough to put it back.
 
 const THINGS = {
   mill_po: "/mill-orders", mill_line: "/mill-orders", mill_invoice: "/mill-orders", weight: "/mill-orders",
   gst: "/gst", market_note: "/market", document: "/documents",
   pay_entry: "/payments", pay_row: "/payments", pay_payment: "/payments",
+  app_order: "/orders",
 } as const;
 
 export type Removable = keyof typeof THINGS;

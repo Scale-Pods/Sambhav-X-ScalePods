@@ -5,7 +5,10 @@ import { connection } from "next/server";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Badge, Card, Skeleton } from "@/components/ui";
 import { PayTable, day, type Col } from "@/components/PayList";
-import { orderDetail } from "@/lib/orders";
+import { RemoveButton } from "@/components/RemoveButton";
+import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
+import { appOrderBy, orderDetail } from "@/lib/orders";
+import { SentButton, TransportForm } from "./Manual";
 
 type P = Promise<{ no: string }>;
 type Line = Record<string, string | boolean | null>;
@@ -22,6 +25,9 @@ async function Body({ params }: { params: P }) {
   if (!/^[0-9A-Za-z\-\/ ]{1,20}$/.test(no)) notFound();
   const { order, lines } = await orderDetail(decodeURIComponent(no));
   if (!order) notFound();
+  const appId = order.app_order_id;
+  const [me, by] = appId ? await Promise.all([currentStaff(), appOrderBy(appId)]) : [null, null];
+  const canChange = canUploadDocs(me?.role);
   const first = lines[0] ?? {};
   const facts: [string, string][] = [
     ["Customer", s(order.client)], ["Company", (order.company ?? "").replace("SAI", "Sai")], ["Salesperson", s(order.salesperson)], ["PO no.", s(order.po_no)],
@@ -39,7 +45,12 @@ async function Body({ params }: { params: P }) {
     { label: "Rate", right: true, cell: (r) => s(r.rate) },
     { label: "From", cell: (r) => s(r.material) },
     { label: "Plot", cell: (r) => s(r.plot) },
-    { label: "Done", cell: (r) => (r.done ? <Badge tone="ok" info="This line has gone out.">Sent</Badge> : <Badge tone="warning" info="This line has not been sent yet.">To send</Badge>) },
+    { label: "Done", cell: (r) => (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        {r.done ? <Badge tone="ok" info="This line has gone out.">Sent</Badge> : <Badge tone="warning" info="This line has not been sent yet.">To send</Badge>}
+        {appId && canChange && <SentButton lineId={s(r.app_line_id)} sent={r.done === true} label={`Item ${s(r.sr_no)}`} />}
+      </span>
+    ) },
     { label: "Note", info: "The special instructions typed on the order line.", cell: (r) => s(r.instructions), nowrap: false },
   ];
   const notes = lines.map((l) => s(l.ongoing_message) || s(l.completed_note)).filter(Boolean);
@@ -52,9 +63,11 @@ async function Body({ params }: { params: P }) {
           <h2 className="font-display text-[1.7rem] font-extrabold tracking-[-0.02em]">Order {order.order_no}</h2>
           <Badge tone={order.status === "Complete" ? "ok" : "warning"} info={order.status === "Complete" ? "Every line of this order has been sent." : "At least one line of this order has not been sent yet."}>{order.status === "Complete" ? "Complete" : "Open"}</Badge>
           <span className="text-[0.9rem] text-muted">{order.done_lines} of {order.lines} lines sent</span>
-          {order.po_url && /^https?:\/\//i.test(order.po_url) && (
+          {appId && <Badge info="Typed into the app, not through the Google order form.">{`Added in the app${by?.full_name ? " by " + by.full_name : ""}${by ? " on " + by.created_at : ""}`}</Badge>}
+          {order.po_url && /^(https?:\/\/|\/api\/orders\/file\/)/i.test(order.po_url) && (
             <a href={order.po_url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-md border border-line bg-field px-3 py-1.5 text-[0.85rem] font-medium text-muted hover:text-ink"><ExternalLink className="h-4 w-4" /> Open the customer PO</a>
           )}
+          {appId && canDecide(me?.role) && <span className="ml-auto"><RemoveButton kind="app_order" id={appId} question={`Remove order ${order.order_no} and its items?`} label="Remove order" done={`Order ${order.order_no} removed`} goTo="/orders/list" /></span>}
         </div>
       </div>
 
@@ -69,6 +82,12 @@ async function Body({ params }: { params: P }) {
       <Card title={`Lines (${lines.length})`}>
         <PayTable cols={cols} rows={lines} />
       </Card>
+
+      {appId && canChange && (
+        <Card title="Transporter and vehicle">
+          <TransportForm orderId={appId} transporter={s(order.transporters)} vehicle={s(order.vehicles)} />
+        </Card>
+      )}
 
       {notes.length > 0 && (
         <Card title="Notes from the sheet">

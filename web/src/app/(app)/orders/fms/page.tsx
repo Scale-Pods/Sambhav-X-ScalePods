@@ -55,7 +55,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <ParamSearch placeholder={`Search ${tab}`} value={search} />
-        <p className="text-[0.84rem] text-muted">Read-only copy · last change in the sheet {when(src.last_modified_at)} · copied {when(src.last_synced_at)}</p>
+        <p className="text-[0.84rem] text-muted">Read-only copy (orders added in the app are under All orders) · last change in the sheet {when(src.last_modified_at)} · copied {when(src.last_synced_at)}</p>
         <a href={`https://docs.google.com/spreadsheets/d/${src.spreadsheet_id}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-line bg-field px-3 py-1.5 text-[0.85rem] font-medium text-muted hover:text-ink">
           <ExternalLink className="h-4 w-4" /> Open in Google Sheets
         </a>
