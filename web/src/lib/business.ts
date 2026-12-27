@@ -65,7 +65,7 @@ export const loadControl = cache(() => gated(async () => {
            (select count(*) from public.documents where extraction_status = 'failed' and review_status = 'pending')::int docs_failed,
            (select count(*) from public.drafts where status = 'open')::int drafts`);
   const [mill] = await q<{ lines: number; open_lines: number; pending_kg: number }>(`
-    select count(*)::int lines, (count(*) filter (where coalesce(pending_kg, 0) > 0))::int open_lines, coalesce(sum(pending_kg) filter (where pending_kg > 0), 0)::float8 pending_kg from public.mill_po_lines`);
+    select count(*)::int lines, (count(*) filter (where coalesce(pending_kg, 0) > 0))::int open_lines, coalesce(sum(pending_kg) filter (where pending_kg > 0), 0)::float8 pending_kg from public.v_mill_po_lines`);
   const sessions = await countSessions();
   return { ...c, mill, session: sessions[0] ?? null };
 }));

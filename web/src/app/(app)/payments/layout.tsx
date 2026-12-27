@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { Lock } from "lucide-react";
-import { canSeeBusiness, currentStaff } from "@/lib/auth";
+import { canDecide, canSeeBusiness, currentStaff } from "@/lib/auth";
 import { PayTabs } from "@/components/PayTabs";
 import { Card, PageHeader, Skeleton } from "@/components/ui";
 
@@ -8,7 +8,7 @@ export default function PaymentsLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <PageHeader
-        title="Invoices and payments" help="Figures come from the Payment Better sheets and from what is entered here. Due date = invoice date plus the credit days. Overdue means past that date and still unpaid. A payment marked here comes off what is owed; removing a row from a sheet hides it here and leaves the sheet as it is."
+        title="Invoices and payments" help="Figures come from the Payment Better sheets and from what is entered here. Due date = invoice date plus the credit days. Overdue means past that date and still unpaid. A payment marked here comes off what is owed; archiving a row takes it off these lists and totals and leaves the sheet as it is; restore it from Archived, under the three dots."
         hint="Sales and purchase invoices, expenses, and who owes what. Upload a bill or add it by hand, and mark money received or paid. What is in your Payment Better sheets is still copied in."
       />
       <Suspense fallback={<Card><Skeleton rows={8} /></Card>}>
@@ -26,7 +26,7 @@ async function Gate({ children }: { children: ReactNode }) {
   }
   return (
     <>
-      <Suspense fallback={null}><PayTabs /></Suspense>
+      <Suspense fallback={null}><PayTabs canArchive={canDecide(me?.role)} /></Suspense>
       {children}
     </>
   );

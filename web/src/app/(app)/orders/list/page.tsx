@@ -2,7 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Plus } from "lucide-react";
-import { canUploadDocs, currentStaff } from "@/lib/auth";
+import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { Selection } from "@/components/archive/Selection";
+import { orderItem } from "@/lib/archive/items";
+import { orderHref } from "@/lib/archive/types";
 import { Badge, Card, Skeleton } from "@/components/ui";
 import { FilterShell, ParamSelect } from "@/components/FilterBar";
 import { PayExtras } from "@/components/PayBar";
@@ -24,9 +28,10 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const p = readOrderParams(sp);
   const [d, me] = await Promise.all([ordersList(p), currentStaff()]);
   const today = todayIST();
+  const archive = canDecide(me?.role);
   const link = linker("/orders/list", sp);
   const cols: Col<OrderRow>[] = [
-    { key: "order_no", label: "Order", cell: (r) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Link href={`/orders/${r.order_no}`} className="font-semibold text-brand hover:underline">{r.order_no}</Link>{r.app_order_id && <Badge info="Typed into the app, not through the Google order form.">App</Badge>}</span> },
+    { key: "order_no", label: "Order", nowrap: true, cell: (r) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Link href={orderHref(r.order_no, r.order_key)} className="font-semibold text-brand hover:underline">{r.order_no}</Link>{r.app_order_id && <Badge info="Typed into the app, not through the Google order form.">App</Badge>}</span> },
     { key: "order_date", kind: "date", label: "Date", cell: (r) => day(r.order_date) },
     { key: "company", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.company ?? "").replace("SAI", "Sai") },
     { key: "client", label: "Customer", cell: (r) => r.client, nowrap: false },
@@ -38,13 +43,16 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "material", label: "Material", cell: (r) => r.material },
     { key: "grades", label: "Grades", cell: (r) => r.grades, nowrap: false },
     { key: "transporters", label: "Transporter", cell: (r) => r.transporters },
+    ...(archive ? [{ label: "Actions", cell: (r: OrderRow) => <ArchiveOne kind="order" item={orderItem(r)} /> }] : []),
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]}
       extra={<><PayExtras entity={p.company ?? "all"} q={p.q} placeholder="Order, customer, PO, grade, vehicle" />
         <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "All orders" }, { value: "open", label: "Open" }, { value: "late", label: "Open and late" }, { value: "complete", label: "Complete" }]} /></>}>
       <Card title="Orders" aside={canUploadDocs(me?.role) && <Link href="/orders/new" className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-[0.85rem] font-semibold text-white hover:bg-brand-dark"><Plus className="h-4 w-4" /> Add order</Link>}>
-        <PayTable list="orders" cols={cols} rows={d.rows} />
+        <Selection kind="order" page={archive ? d.rows.map(orderItem) : []} total={d.total} list="orders" noun="orders">
+          <PayTable list="orders" cols={cols} rows={d.rows} pick={archive ? orderItem : undefined} />
+        </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Lines" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} format={(v) => v.toLocaleString("en-IN")} />
       </Card>
     </FilterShell>

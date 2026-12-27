@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { Badge, Card, PageHeader, Skeleton, td, Th } from "@/components/ui";
 import { canDecide, canExport, canUploadDocs, currentStaff } from "@/lib/auth";
-import { RemoveButton } from "@/components/RemoveButton";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { MoreMenu } from "@/components/archive/MoreMenu";
+import { Selection, Tick } from "@/components/archive/Selection";
 import { SHOWS, aiSpendToday, documentsList, expireStuckDocuments, type DocRow, type Show } from "@/lib/documents";
 import { KIND } from "@/lib/docreader/labels";
 import { UploadBox } from "./UploadBox";
@@ -27,6 +29,8 @@ export default function DocumentsPage({ searchParams }: { searchParams: SP }) {
 }
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date(iso));
+
+const docItem = (d: DocRow) => ({ ref: d.id, label: d.original_filename, detail: [d.kind ? (KIND[d.kind] ?? d.kind) : null, d.buyer, d.ref].filter(Boolean).join(" · ") });
 
 function status(d: DocRow) {
   if (d.duplicate_of) return <Badge info="The same file was uploaded before, so this entry is a duplicate. Work from the first one.">Copy</Badge>;
@@ -55,8 +59,10 @@ async function Body({ searchParams }: { searchParams: SP }) {
             {TABS[s]}
           </Link>
         ))}
+        {canDecide(me?.role) && <MoreMenu items={[["/documents/archived", "Archived documents"]]} />}
       </nav>
       <Card>
+        <Selection kind="document" page={canDecide(me?.role) ? rows.map(docItem) : []} total={rows.length} noun="documents">
         {rows.length === 0 ? (
           <p className="px-5 py-8 text-center text-muted">Nothing here.</p>
         ) : (
@@ -69,7 +75,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
               <tbody className="divide-y divide-line">
                 {rows.map((d) => (
                   <tr key={d.id} className="hover:bg-surface/60">
-                    <td className={td + " max-w-[16rem]"}><Link href={`/documents/${d.id}`} className="block truncate font-semibold text-brand hover:underline" title={d.original_filename}>{d.original_filename}</Link></td>
+                    <td className={td + " max-w-[16rem]"}><span className="flex items-center">{canDecide(me?.role) && <Tick item={docItem(d)} />}<Link href={`/documents/${d.id}`} className="block min-w-0 truncate font-semibold text-brand hover:underline" title={d.original_filename}>{d.original_filename}</Link></span></td>
                     <td className={td}>{d.kind ? (KIND[d.kind] ?? d.kind) : ""}{d.kind && d.firm === false ? <span className="ml-1 text-muted">(not an order)</span> : null}</td>
                     <td className={td + " max-w-[14rem] truncate"}>{d.buyer}</td>
                     <td className={td}>{d.ref}</td>
@@ -78,13 +84,14 @@ async function Body({ searchParams }: { searchParams: SP }) {
                     <td className={td + " text-right"}>{d.amber ? <Badge tone="warning">{d.amber} to check</Badge> : d.kind ? <span className="text-ok">clear</span> : null}{d.second ? <span className="ml-1.5 text-[0.75rem] text-muted" title="Read twice: the stronger model checked it">×2</span> : null}</td>
                     <td className={td}>{status(d)}</td>
                     <td className={td + " whitespace-nowrap text-muted"}>{when(d.created_at)}{d.uploaded_by ? ` · ${d.uploaded_by.split(" ")[0]}` : ""}</td>
-                    {canDecide(me?.role) && <td className={td + " text-right"}><RemoveButton kind="document" id={d.id} icon label={`Remove ${d.original_filename}`} question={`Remove ${d.original_filename} from the documents?`} /></td>}
+                    {canDecide(me?.role) && <td className={td + " text-right"}><ArchiveOne kind="document" item={docItem(d)} /></td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        </Selection>
       </Card>
     </div>
   );

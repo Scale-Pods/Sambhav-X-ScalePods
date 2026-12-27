@@ -5,28 +5,41 @@ import { connection } from "next/server";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Badge, Card, Skeleton } from "@/components/ui";
 import { PayTable, day, type Col } from "@/components/PayList";
-import { RemoveButton } from "@/components/RemoveButton";
+import { ArchiveOne, RestoreOne } from "@/components/archive/Buttons";
+import { orderItem } from "@/lib/archive/items";
+import { orderHref } from "@/lib/archive/types";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 import { appOrderBy, orderDetail } from "@/lib/orders";
 import { SentButton, TransportForm } from "./Manual";
 
 type P = Promise<{ no: string }>;
+type SP = Promise<Record<string, string | undefined>>;
 type Line = Record<string, string | boolean | null>;
 const s = (v: string | boolean | null | undefined) => (v == null || v === "" || v === false ? "" : String(v));
 const na = (v: string | boolean | null | undefined) => { const t = s(v); return /^(na|n\/a|no|nil|-)$/i.test(t.trim()) ? "" : t; };
 
-export default function OrderPage({ params }: { params: P }) {
-  return <Suspense fallback={<Card><Skeleton rows={10} /></Card>}><Body params={params} /></Suspense>;
+export default function OrderPage({ params, searchParams }: { params: P; searchParams: SP }) {
+  return <Suspense fallback={<Card><Skeleton rows={10} /></Card>}><Body params={params} searchParams={searchParams} /></Suspense>;
 }
 
-async function Body({ params }: { params: P }) {
+async function Body({ params, searchParams }: { params: P; searchParams: SP }) {
   await connection();
   const { no } = await params;
   if (!/^[0-9A-Za-z\-\/ ]{1,20}$/.test(no)) notFound();
-  const { order, lines } = await orderDetail(decodeURIComponent(no));
-  if (!order) notFound();
+  const { c } = await searchParams;
+  const { order, others, lines, archivedId } = await orderDetail(decodeURIComponent(no), c);
+  if (!order) {
+    if (!others.length) notFound();
+    return (
+      <Card title={`Order number ${others[0].order_no} belongs to ${others.length} customers`}>
+        <ul className="divide-y divide-line">
+          {others.map((o) => <li key={o.order_key} className="px-5 py-3"><Link href={orderHref(o.order_no, o.order_key)} className="font-semibold text-brand hover:underline">{o.client ?? "(no name)"}</Link><span className="ml-2 text-[0.88rem] text-muted">{day(o.order_date)} · {o.done_lines} of {o.lines} lines sent</span></li>)}
+        </ul>
+      </Card>
+    );
+  }
   const appId = order.app_order_id;
-  const [me, by] = appId ? await Promise.all([currentStaff(), appOrderBy(appId)]) : [null, null];
+  const [me, by] = await Promise.all([currentStaff(), appId ? appOrderBy(appId) : null]);
   const canChange = canUploadDocs(me?.role);
   const first = lines[0] ?? {};
   const facts: [string, string][] = [
@@ -67,8 +80,12 @@ async function Body({ params }: { params: P }) {
           {order.po_url && /^(https?:\/\/|\/api\/orders\/file\/)/i.test(order.po_url) && (
             <a href={order.po_url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-md border border-line bg-field px-3 py-1.5 text-[0.85rem] font-medium text-muted hover:text-ink"><ExternalLink className="h-4 w-4" /> Open the customer PO</a>
           )}
-          {appId && canDecide(me?.role) && <span className="ml-auto"><RemoveButton kind="app_order" id={appId} question={`Remove order ${order.order_no} and its items?`} label="Remove order" done={`Order ${order.order_no} removed`} goTo="/orders/list" /></span>}
+          {archivedId && <Badge tone="warning" info="Left out of the order lists and counts. Restore puts it back.">Archived</Badge>}
+          {canDecide(me?.role) && <span className="ml-auto">{archivedId ? <RestoreOne id={archivedId} what={`order ${order.order_no}`} /> : <ArchiveOne kind="order" item={orderItem(order)} label="Archive order" />}</span>}
         </div>
+        {others.length > 0 && (
+          <p className="mt-2 text-[0.85rem] text-muted">The same number was also given to {others.map((o, i) => <span key={o.order_key}>{i > 0 && ", "}<Link href={orderHref(o.order_no, o.order_key)} className="font-medium text-brand hover:underline">{o.client ?? "(no name)"}</Link></span>)}.</p>
+        )}
       </div>
 
       <Card title="Order details">

@@ -8,7 +8,9 @@ import { PAGE_SIZE, readPayParams, salesList, type SalesRow } from "@/lib/paymen
 import { rupeesShort, rupees2 } from "@/lib/money";
 
 import { PayAdd } from "@/components/pay/PayAdd";
-import { RowRemove } from "@/components/pay/RowRemove";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { Selection } from "@/components/archive/Selection";
+import { salesItem } from "@/lib/archive/items";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -38,13 +40,15 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "transporter", label: "Transporter", cell: (r) => r.transporter },
     { key: "made_by", label: "Made by", cell: (r) => r.made_by },
     { label: "Bill", cell: (r) => <FileLink url={r.file_url} /> },
-    ...(remove ? [{ label: "Actions", cell: (r: SalesRow) => <RowRemove kind="sales" row={r} what={`invoice ${r.invoice_no ?? ""} ${r.client ?? ""}`} /> }] : []),
+    ...(remove ? [{ label: "Actions", cell: (r: SalesRow) => <ArchiveOne kind="sales" item={salesItem(r)} /> }] : []),
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]} extra={<PayExtras entity={p.entity ?? "all"} q={p.q} placeholder="Invoice, customer, PO, salesperson" />}>
       {edit && <PayAdd kind="sales" />}
       <Card title="Sales invoices">
-        <PayTable list="pay-sales" cols={cols} rows={d.rows} />
+        <Selection kind="sales" page={remove ? d.rows.map(salesItem) : []} total={d.total} list="pay-sales" noun="sales invoices">
+          <PayTable list="pay-sales" cols={cols} rows={d.rows} pick={remove ? salesItem : undefined} />
+        </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Invoiced" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-sales")} format={rupeesShort} />
       </Card>
     </FilterShell>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MoreMenu } from "./archive/MoreMenu";
 import { usePathname, useSearchParams } from "next/navigation";
 
 const TABS: [string, string][] = [["/orders", "Overview"], ["/orders/list", "All orders"], ["/orders/fms", "Dispatch FMS"], ["/orders/vehicles", "Vehicle register"]];
@@ -8,7 +9,7 @@ const ADD: [string, string] = ["/orders/new", "Add order"];
 const KEEP = ["entity", "p", "from", "to"];
 
 /** The sections of Orders and dispatch. The company and period choice follows you from tab to tab. */
-export function OrderTabs({ canAdd = false }: { canAdd?: boolean }) {
+export function OrderTabs({ canAdd = false, canArchive = false }: { canAdd?: boolean; canArchive?: boolean }) {
   const path = usePathname();
   const sp = useSearchParams();
   const keep = new URLSearchParams();
@@ -25,6 +26,7 @@ export function OrderTabs({ canAdd = false }: { canAdd?: boolean }) {
           </Link>
         );
       })}
+      {canArchive && <MoreMenu items={[["/orders/archived", "Archived orders and trips"]]} />}
     </nav>
   );
 }

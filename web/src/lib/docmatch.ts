@@ -40,7 +40,7 @@ export async function matchRead(r: Read): Promise<Matches> {
   const refs = [r.po_number, r.document_number].map((s) => s.trim()).filter((s) => s.replace(/[^A-Za-z0-9]/g, "").length >= 3);
   const orders = refs.length
     ? await q<OrderMatch>(
-        `select order_no, client, po_no, order_date::text, status, 'PO number' as matched_on from public.v_orders
+        `select order_no, client, po_no, order_date::text, status, 'PO number' as matched_on from public.v_orders_all
           where ${NORM.replace("%s", "po_no")} = any(select ${NORM.replace("%s", "x")} from unnest($1::text[]) x) order by order_date desc nulls last limit 5`, [refs])
     : [];
 
@@ -49,7 +49,7 @@ export async function matchRead(r: Read): Promise<Matches> {
   const customers = name.length >= 3
     ? await q<CustomerMatch & { orders: string }>(
         `select client, count(*)::int as orders, max(order_date)::text as last_order, max(similarity(lower(client), lower($1)))::float8 as score
-           from public.v_orders where client is not null and (lower(client) % lower($1)) group by client order by score desc, orders desc limit 3`, [name])
+           from public.v_orders_all where client is not null and (lower(client) % lower($1)) group by client order by score desc, orders desc limit 3`, [name])
     : [];
   const exactCustomer = customers.some((c) => c.client.trim().toLowerCase() === name.toLowerCase());
   // Tally sales invoices that carry this PO number (empty for people who may not read Tally)

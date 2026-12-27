@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { Lock } from "lucide-react";
-import { canSeeBusiness, canUploadDocs, currentStaff } from "@/lib/auth";
+import { canDecide, canSeeBusiness, canUploadDocs, currentStaff } from "@/lib/auth";
 import { OrderTabs } from "@/components/OrderTabs";
 import { Card, PageHeader, Skeleton } from "@/components/ui";
 
@@ -26,7 +26,7 @@ async function Gate({ children }: { children: ReactNode }) {
   }
   return (
     <>
-      <Suspense fallback={null}><OrderTabs canAdd={canUploadDocs(me?.role)} /></Suspense>
+      <Suspense fallback={null}><OrderTabs canAdd={canUploadDocs(me?.role)} canArchive={canDecide(me?.role)} /></Suspense>
       {children}
     </>
   );

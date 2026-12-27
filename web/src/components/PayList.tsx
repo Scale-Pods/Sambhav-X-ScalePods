@@ -5,6 +5,8 @@ import { ChevronLeft, ChevronRight, Download, FileText } from "lucide-react";
 import { td } from "./ui";
 import { isoDay } from "@/lib/money";
 import { ActiveFilters, ColumnMenu } from "./ColumnMenu";
+import { Tick } from "./archive/Selection";
+import type { Item } from "@/lib/archive/types";
 import type { ColKind, ColValue } from "@/lib/colstate";
 
 /** One column. `key` is the field it shows (a column of the list's view): with it, the header gets the filter and sort menu. `kind` says how to sort and filter it. */
@@ -21,7 +23,7 @@ export { day };
  * on smaller screens each row becomes a card. With `list` (the list's name for the server) or `values` (for a short list filtered in memory),
  * every column that has a `key` gets a Google-Sheets-style menu to sort and filter it.
  */
-export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values, wholeWords }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]>; wholeWords?: boolean }) {
+export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values, wholeWords, pick }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]>; wholeWords?: boolean; pick?: (r: T) => Item }) {
   const menus = Boolean(list || values);
   const wide = cols.length > 9;
   const cell = wide ? "px-2.5 py-2 text-[0.86rem]" : td;
@@ -44,7 +46,7 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
         {rows.length === 0 && <p className="px-5 py-10 text-center text-muted">{empty}</p>}
         {rows.map((r, i) => (
           <div key={i} className="space-y-1.5 px-4 py-3">
-            <div className="font-semibold [overflow-wrap:anywhere]">{first.cell(r)}</div>
+            <div className="font-semibold [overflow-wrap:anywhere]">{pick && <Tick item={pick(r)} />}{first.cell(r)}</div>
             <dl className="grid grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-3 gap-y-1 text-[0.86rem]">
               {cols.slice(1).filter((c) => c.label).map((c) => (
                 <div key={c.label} className="contents"><dt className="text-muted">{c.label}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{c.cell(r)}</dd></div>
@@ -61,7 +63,7 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
           {rows.length === 0 && <tr><td colSpan={cols.length} className="px-5 py-10 text-center text-muted">{empty}</td></tr>}
           {rows.map((r, i) => (
             <tr key={i} className="hover:bg-surface/60">
-              {cols.map((c) => <td key={c.label} className={cell + (c.right ? " num whitespace-nowrap text-right" : "") + (c.nowrap === true || c.kind === "date" ? " whitespace-nowrap" : " [overflow-wrap:anywhere]")}>{c.cell(r)}</td>)}
+              {cols.map((c, j) => <td key={c.label} className={cell + (c.right ? " num whitespace-nowrap text-right" : "") + (c.nowrap === true || c.kind === "date" ? " whitespace-nowrap" : " [overflow-wrap:anywhere]")}>{j === 0 && pick && <Tick item={pick(r)} />}{c.cell(r)}</td>)}
             </tr>
           ))}
         </tbody>

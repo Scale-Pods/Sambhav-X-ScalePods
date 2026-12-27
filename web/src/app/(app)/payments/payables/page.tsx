@@ -8,7 +8,9 @@ import { PAGE_SIZE, payablesList, readPayParams, type PayableRow } from "@/lib/p
 import { rupeesShort, rupees2 } from "@/lib/money";
 
 import { PayAdd } from "@/components/pay/PayAdd";
-import { RowRemove } from "@/components/pay/RowRemove";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { Selection } from "@/components/archive/Selection";
+import { payableItem } from "@/lib/archive/items";
 import { MarkPaid } from "@/components/pay/MarkPaid";
 import { Marked } from "@/components/pay/Marked";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
@@ -46,7 +48,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     ...(edit || remove ? [{ label: "Actions", cell: (r: PayableRow) => (
       <span className="inline-flex items-center justify-end gap-1.5">
         {edit && Number(r.pending) > 0 && <MarkPaid key={`${r.due_key}|${r.pending}`} side="out" dueKey={r.due_key} pending={Number(r.pending)} label="Mark paid" who={r.vendor ?? "the supplier"} />}
-        {remove && <RowRemove kind="payable" row={r} what={`${r.invoice_no ?? ""} ${r.vendor ?? ""}`} />}
+        {remove && <ArchiveOne kind="payable" item={payableItem(r)} />}
       </span>
     ) }] : []),
   ];
@@ -57,7 +59,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
       </PayBar>
       {edit && <PayAdd kind="purchase" />}
       <Card title="Creditors: who we owe">
-        <PayTable list="pay-payables" cols={cols} rows={d.rows} />
+        <Selection kind="payable" page={remove ? d.rows.map(payableItem) : []} total={d.total} list="pay-payables" noun="rows">
+          <PayTable list="pay-payables" cols={cols} rows={d.rows} pick={remove ? payableItem : undefined} />
+        </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="To pay" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-payables")} format={rupeesShort} />
       </Card>
       <Marked side="out" title="Payments to suppliers marked here" />

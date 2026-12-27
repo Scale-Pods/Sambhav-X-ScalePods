@@ -331,7 +331,7 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
      group by 1, 2`, [today, gradeLike, filter.thicknessMm]);
 
   const millRows = await read<{ grade: string; size_mm: number | null; kg: number }>("mill orders", `
-    select coalesce(grade_raw, '') grade, size_mm::float8 size_mm, sum(pending_kg)::float8 kg from public.mill_po_lines where pending_kg > 0 group by 1, 2`);
+    select coalesce(grade_raw, '') grade, size_mm::float8 size_mm, sum(pending_kg)::float8 kg from public.v_mill_po_lines where pending_kg > 0 group by 1, 2`);
   const rules = await read<{ grade_code: string; lead_time_days: number; safety_stock_days: number }>("lead times",
     `select grade_code, lead_time_days, safety_stock_days from public.stock_forecast_rules`);
   const ruleOf = new Map(rules.map((r) => [r.grade_code.toUpperCase(), r]));
@@ -439,7 +439,7 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
            sum(l.qty * l.rate) filter (where l.qty > 0 and l.rate > 0)::float8 value, count(*)::int lines,
            count(*) filter (where not coalesce(l.qty > 0 and l.rate > 0, false))::int unpriced
       from public.v_order_lines l
-     where l.done is not true and exists (select 1 from public.v_orders o where o.order_no = l.order_no and o.status = 'Open')
+     where l.done is not true and exists (select 1 from public.v_orders o where o.order_key = l.order_key and o.status = 'Open')
        and ($1::text is null or l.company = $1) and ($2::text is null or ${FIRST_NAME("l.salesperson")} = $2) and ($3::text is null or l.client ilike $3)
      group by 1, 2`, [co, sp, cust]);
   // repeat customers: bought in two or more of the last four completed quarters. Their quarterly average is what they are likely to buy again.

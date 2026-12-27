@@ -34,7 +34,7 @@ export async function getConnectorsStatus(): Promise<ConnectorStatus[]> {
     read(`select count(distinct mailbox_id)::int c, max(last_message_at)::date::text l from public.mail_threads`),
     read(`select count(*)::int c, max(received_at)::date::text l from public.v_mail_inbox`),
     read(`select count(*)::int c, null::text l from public.v_lots_current where current_status = 'available' and balance_kg > 0.5`),
-    read(`select count(*)::int c, null::text l from public.mill_po_lines where pending_kg > 0`),
+    read(`select count(*)::int c, null::text l from public.v_mill_po_lines where pending_kg > 0`),
   ]);
   // a source that has not synced for three days is flagged, not called connected
   const state = (r: { count: number; latest: string | null; failed: boolean }): ConnectorStatus["status"] =>

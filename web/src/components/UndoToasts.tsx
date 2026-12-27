@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation";
 import { RotateCcw, X } from "lucide-react";
 import { UNDO_EVENT, type UndoOffer } from "@/lib/undo";
 
-const SECONDS = 10;
+const SECONDS = 15;
 type Toast = UndoOffer & { id: number; left: number; busy?: boolean; error?: string };
 let nextId = 0;
 
-/** Notices at the bottom of the screen with an Undo button, each for ten seconds. Kept in the page frame, so they survive moving to another page. */
+/** Notices at the bottom of the screen with an Undo button, each for fifteen seconds. Kept in the page frame, so they survive moving to another page. */
 export function UndoToasts() {
   const router = useRouter();
   const [toasts, setToasts] = useState<Toast[]>([]);

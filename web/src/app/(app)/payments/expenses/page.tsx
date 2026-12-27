@@ -8,7 +8,9 @@ import { PAGE_SIZE, expensesList, readPayParams, type ExpenseRow } from "@/lib/p
 import { rupeesShort, rupees2 } from "@/lib/money";
 
 import { PayAdd } from "@/components/pay/PayAdd";
-import { RowRemove } from "@/components/pay/RowRemove";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { Selection } from "@/components/archive/Selection";
+import { expenseItem } from "@/lib/archive/items";
 import { MarkPaid } from "@/components/pay/MarkPaid";
 import { Marked } from "@/components/pay/Marked";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
@@ -40,7 +42,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     ...(edit || remove ? [{ label: "Actions", cell: (r: ExpenseRow) => (
       <span className="inline-flex items-center justify-end gap-1.5">
         {Number(r.paid ?? 0) >= Number(r.amount ?? 0) && Number(r.paid ?? 0) > 0 ? <Badge tone="ok">Paid</Badge> : edit && <MarkPaid key={`${r.due_key}|${r.paid}`} side="exp" dueKey={r.due_key} pending={Number(r.amount ?? 0) - Number(r.paid ?? 0)} label="Mark paid" who={r.vendor ?? "the supplier"} />}
-        {remove && <RowRemove kind="expense" row={r} what={`expense ${r.category ?? ""} ${r.vendor ?? ""}`} />}
+        {remove && <ArchiveOne kind="expense" item={expenseItem(r)} />}
       </span>
     ) }] : []),
   ];
@@ -48,7 +50,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]} extra={<PayExtras entity={p.entity ?? "all"} q={p.q} placeholder="Type, supplier, invoice" />}>
       {edit && <PayAdd kind="expense" />}
       <Card title="Expenses">
-        <PayTable list="pay-expenses" cols={cols} rows={d.rows} />
+        <Selection kind="expense" page={remove ? d.rows.map(expenseItem) : []} total={d.total} list="pay-expenses" noun="expenses">
+          <PayTable list="pay-expenses" cols={cols} rows={d.rows} pick={remove ? expenseItem : undefined} />
+        </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Spent" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-expenses")} format={rupeesShort} />
       </Card>
       <Marked side="exp" title="Expenses marked paid here" />

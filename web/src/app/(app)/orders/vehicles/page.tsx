@@ -8,6 +8,10 @@ import { ListFooter, PayTable, day, linker, type Col } from "@/components/PayLis
 import { periodLabel } from "@/lib/filters";
 import { readOrderParams, tripsList, vehiclesOverview, type TripRow } from "@/lib/orders";
 import { PAGE_SIZE } from "@/lib/payments";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { Selection } from "@/components/archive/Selection";
+import { tripItem } from "@/lib/archive/items";
+import { canDecide, currentStaff } from "@/lib/auth";
 
 type SP = Promise<Record<string, string | undefined>>;
 const t1 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -20,7 +24,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
   await connection();
   const sp = await searchParams;
   const p = readOrderParams(sp);
-  const [o, d] = await Promise.all([vehiclesOverview(p), tripsList(p)]);
+  const [o, d, me] = await Promise.all([vehiclesOverview(p), tripsList(p), currentStaff()]);
+  const archive = canDecide(me?.role);
   const link = linker("/orders/vehicles", sp);
   const cols: Col<TripRow>[] = [
     { key: "dispatch_date", kind: "date", label: "Date", cell: (r) => day(r.dispatch_date) },
@@ -30,6 +35,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "invoice_no", label: "Invoice", info: "The invoice number written in the vehicle register for this trip.", cell: (r) => r.invoice_no },
     { key: "entity", label: "For", cell: (r) => r.entity },
     { key: "weight_kg", kind: "number", label: "Weight (kg)", right: true, cell: (r) => (r.weight_kg ? Math.round(Number(r.weight_kg)).toLocaleString("en-IN") : "") },
+    ...(archive ? [{ label: "Actions", cell: (r: TripRow) => <ArchiveOne kind="trip" item={tripItem(r)} /> }] : []),
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]}
@@ -67,7 +73,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
       </div>
 
       <Card title="Trips" className="mt-6">
-        <PayTable list="trips" cols={cols} rows={d.rows} />
+        <Selection kind="trip" page={archive ? d.rows.map(tripItem) : []} total={d.total} list="trips" noun="trips">
+          <PayTable list="trips" cols={cols} rows={d.rows} pick={archive ? tripItem : undefined} />
+        </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Weight" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} format={(v) => `${t1.format(v / 1000)} t`} />
       </Card>
     </FilterShell>

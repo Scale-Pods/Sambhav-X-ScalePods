@@ -9,7 +9,9 @@ import { PAGE_SIZE, readPayParams, receivablesList, type ReceivableRow } from "@
 import { rupeesShort, rupees2 } from "@/lib/money";
 
 import { PayAdd } from "@/components/pay/PayAdd";
-import { RowRemove } from "@/components/pay/RowRemove";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { Selection } from "@/components/archive/Selection";
+import { receivableItem } from "@/lib/archive/items";
 import { MarkPaid } from "@/components/pay/MarkPaid";
 import { Marked } from "@/components/pay/Marked";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
@@ -44,7 +46,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     ...(edit || remove ? [{ label: "Actions", cell: (r: ReceivableRow) => (
       <span className="inline-flex items-center justify-end gap-1.5">
         {edit && Number(r.pending) > 0 && <MarkPaid key={`${r.due_key}|${r.pending}`} side="in" dueKey={r.due_key} pending={Number(r.pending)} label="Mark received" who={r.party ?? "the customer"} />}
-        {remove && <RowRemove kind="receivable" row={r} what={`${r.invoice_no ?? ""} ${r.party ?? ""}`} />}
+        {remove && <ArchiveOne kind="receivable" item={receivableItem(r)} />}
       </span>
     ) }] : []),
   ];
@@ -55,7 +57,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
       </PayBar>
       {edit && <PayAdd kind="sales" />}
       <Card title="Debtors: who owes us">
-        <PayTable list="pay-receivables" cols={cols} rows={d.rows} />
+        <Selection kind="receivable" page={remove ? d.rows.map(receivableItem) : []} total={d.total} list="pay-receivables" noun="rows">
+          <PayTable list="pay-receivables" cols={cols} rows={d.rows} pick={remove ? receivableItem : undefined} />
+        </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Owed" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-receivables")} format={rupeesShort} />
       </Card>
       <Marked side="in" title="Money marked received here" />

@@ -3,6 +3,9 @@ import { connection } from "next/server";
 import { q } from "@/lib/db";
 import { canDecide, canExport, canUploadDocs, currentStaff } from "@/lib/auth";
 import { RemoveButton } from "@/components/RemoveButton";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { MoreMenu } from "@/components/archive/MoreMenu";
+import { Selection, Tick } from "@/components/archive/Selection";
 import { UploadInvoice, type InvoiceOrder } from "./UploadInvoice";
 import { date, kg } from "@/lib/format";
 import { isoDay } from "@/lib/money";
@@ -21,6 +24,7 @@ type Line = {
 type Invoice = { id: string; po_no: string; invoice_no: string; invoice_date: string | null; vehicle_no: string | null; total_kg: string; file_name: string | null; source: string };
 type Weight = { id: string; weigh_date: string | null; vehicle_no: string | null; weight_kg: string | null; photo_url: string | null };
 
+const poItem = (h: Line) => ({ ref: h.po_no, label: `PO ${h.po_no}`, detail: [h.grade_raw, h.so_no ? `SO ${h.so_no}` : null, h.po_date ? date(h.po_date) : h.po_date_text].filter(Boolean).join(" · ") });
 const COMPANY: Record<string, string> = { SPF: "Sambhav Pipes & Fittings", SAI: "Sai Steel & Engineering" };
 const rupee = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
@@ -46,7 +50,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     // uploaded orders first, newest on top, then the sheet's lines in the order they were typed
     q<Line>(`select l.id, l.po_no, l.so_no, l.grade_raw, l.po_date_text, l.so_date_text, l.size_mm, l.ordered_kg, l.received_kg, l.pending_kg,
                     l.upload_id, l.width_mm, l.length_mm, l.rate_per_t, u.entity_code, u.mill_name, u.po_date::text as po_date, u.file_name
-               from public.mill_po_lines l left join public.mill_po_uploads u on u.id = l.upload_id
+               from public.v_mill_po_lines l left join public.mill_po_uploads u on u.id = l.upload_id
               order by (l.upload_id is null), u.uploaded_at desc, l.source_row`),
     q<Weight>(`select id, weigh_date, vehicle_no, weight_kg, photo_url from public.vehicle_weight_log order by weigh_date, source_row`),
     q<Invoice>(`select id, po_no, invoice_no, invoice_date::text as invoice_date, vehicle_no, total_kg, file_name, source from public.mill_invoices order by invoice_date nulls last, uploaded_at`),
@@ -94,7 +98,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
         <Stat label="Still to arrive" value={kg(open)} unit="kg" sub="lines not yet fully received" tone="accent" />
       </div>
 
-      <Card title="Mill purchase orders">
+      <Card title="Mill purchase orders" aside={remove && <MoreMenu items={[["/mill-orders/archived", "Archived mill orders"]]} />}>
+        <Selection kind="mill_po" page={remove ? [...pos.values()].map((ls) => poItem(ls[0])) : []} total={pos.size} noun="mill orders">
         <p className="border-b border-line px-5 py-3 text-[0.88rem] text-muted">
           When the mill&apos;s dispatch mail arrives, matching sizes are marked received by themselves. You can also upload the mill&apos;s invoice, type the received or pending kilograms, or press Mark received. Orders from the WB1 sheet show day and month only, with no company or mill.
         </p>
@@ -109,17 +114,18 @@ async function Body({ searchParams }: { searchParams: SP }) {
                   {up ? (
                     <>
                       <p className="font-display font-bold">
-                        PO {h.po_no} <span className="font-sans text-sm font-normal text-muted">· {grades.size === 1 ? h.grade_raw ?? "-" : `${grades.size} grades`} · PO dated {date(h.po_date)} · {COMPANY[h.entity_code ?? ""] ?? h.entity_code}{h.mill_name ? ` to ${h.mill_name}` : ""}</span>
+                        {remove && <Tick item={poItem(h)} />}PO {h.po_no} <span className="font-sans text-sm font-normal text-muted">· {grades.size === 1 ? h.grade_raw ?? "-" : `${grades.size} grades`} · PO dated {date(h.po_date)} · {COMPANY[h.entity_code ?? ""] ?? h.entity_code}{h.mill_name ? ` to ${h.mill_name}` : ""}</span>
                       </p>
                       <span className="text-sm text-muted">SO {edit ? <SoInput uploadId={up} so={h.so_no ?? ""} /> : h.so_no ?? "-"}</span>
                     </>
                   ) : (
                     <p className="font-display font-bold">
-                      PO {h.po_no} <span className="font-sans text-sm font-normal text-muted">· SO {h.so_no ?? "-"} · {h.grade_raw ?? "-"} · PO dated {h.po_date_text ?? "-"} · SO dated {h.so_date_text ?? "-"}</span>
+                      {remove && <Tick item={poItem(h)} />}PO {h.po_no} <span className="font-sans text-sm font-normal text-muted">· SO {h.so_no ?? "-"} · {h.grade_raw ?? "-"} · PO dated {h.po_date_text ?? "-"} · SO dated {h.so_date_text ?? "-"}</span>
                     </p>
                   )}
                   <span className="ml-auto flex items-baseline gap-3 text-[0.84rem]">
                     {up && (h.file_name ? (download ? <a className="font-medium text-brand hover:underline" href={`/api/mill-orders/file/${up}`}>{h.file_name}</a> : <span className="text-muted">{h.file_name}</span>) : <span className="text-muted">Added by hand</span>)}
+                    {remove && <ArchiveOne kind="mill_po" item={poItem(h)} label="Archive" />}
                     {remove && <RemoveButton kind="mill_po" id={h.po_no} label="Remove order" question={`Remove PO ${h.po_no} with its sizes${up && h.file_name ? ", its file" : ""} and any invoices entered against it?`} />}
                   </span>
                 </div>
@@ -176,6 +182,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
             );
           })}
         </div>
+        </Selection>
       </Card>
 
       {allWeights.length > 0 && (

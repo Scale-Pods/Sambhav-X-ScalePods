@@ -236,7 +236,7 @@ export const TOOLS: Tool[] = [
       const status = !st0 ? null : /pend|open|not.*(done|dispatch|deliver)|undeliver|incomplete/i.test(st0) ? "Open" : /complete|done|deliver|dispatched|closed|finish/i.test(st0) ? "Complete" : st0;
       const rows = await q<{ order_no: string; first_row: number | null; total_matching: number; open_matching: number } & Record<string, unknown>>(
         `select o.order_no, o.company, o.salesperson, o.client, o.po_no, o.order_date::text, o.etd::text, o.delivery_location, o.lines, o.done_lines, o.status, o.grades, o.vehicles,
-                (select min(l.row_no)::int from public.v_order_lines l where l.order_no = o.order_no) first_row,
+                (select min(l.row_no)::int from public.v_order_lines l where l.order_key = o.order_key) first_row,
                 (count(*) over ())::int total_matching, (count(*) filter (where o.status = 'Open') over ())::int open_matching
            from public.v_orders o
           where ($1::text is null or ${nameHas("o.client", 1)}) and ($2::text is null or o.po_no ilike $2) and ($3::text is null or o.order_no = $3)

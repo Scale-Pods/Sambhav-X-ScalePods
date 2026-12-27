@@ -9,7 +9,9 @@ import { PAGE_SIZE, purchasesList, readPayParams, type PurchaseRow } from "@/lib
 import { rupees2, rupeesShort } from "@/lib/money";
 
 import { PayAdd } from "@/components/pay/PayAdd";
-import { RowRemove } from "@/components/pay/RowRemove";
+import { ArchiveOne } from "@/components/archive/Buttons";
+import { Selection } from "@/components/archive/Selection";
+import { purchaseItem } from "@/lib/archive/items";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -40,13 +42,15 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "checked_by", label: "Checked by", cell: (r) => r.checked_by },
     { label: "Bill", info: "A link to the bill file (scan or PDF).", cell: (r) => <FileLink url={r.file_url} /> },
     { label: "Pay", info: "Fills HDFC's RTGS / NEFT form (PDF) for this invoice: the supplier's bank details are read from its bill.", cell: (r) => (!r.app_id && Number(r.amount) > 0 && r.invoice_no && r.vendor ? <Link prefetch={false} href={`/payments/purchases/rtgs?${new URLSearchParams({ inv: r.invoice_no, party: r.vendor, entity: r.entity })}`} className="rounded-md border border-line bg-field px-2 py-1 text-[0.78rem] font-medium text-brand hover:border-brand">RTGS form</Link> : null) },
-    ...(remove ? [{ label: "Actions", cell: (r: PurchaseRow) => <RowRemove kind="purchase" row={r} what={`invoice ${r.invoice_no ?? ""} ${r.vendor ?? ""}`} /> }] : []),
+    ...(remove ? [{ label: "Actions", cell: (r: PurchaseRow) => <ArchiveOne kind="purchase" item={purchaseItem(r)} /> }] : []),
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]} extra={<PayExtras entity={p.entity ?? "all"} q={p.q} placeholder="Invoice, supplier, broker" />}>
       {edit && <PayAdd kind="purchase" />}
       <Card title="Purchase invoices">
-        <PayTable list="pay-purchases" cols={cols} rows={d.rows} />
+        <Selection kind="purchase" page={remove ? d.rows.map(purchaseItem) : []} total={d.total} list="pay-purchases" noun="purchase invoices">
+          <PayTable list="pay-purchases" cols={cols} rows={d.rows} pick={remove ? purchaseItem : undefined} />
+        </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Purchased" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-purchases")} format={rupeesShort} />
       </Card>
     </FilterShell>

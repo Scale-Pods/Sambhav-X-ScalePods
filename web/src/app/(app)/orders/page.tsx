@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { orderOverview, readOrderParams } from "@/lib/orders";
 import { periodLabel } from "@/lib/filters";
+import { orderHref } from "@/lib/archive/types";
 import { FilterShell } from "@/components/FilterBar";
 import { PayExtras } from "@/components/PayBar";
 import { CountHBar, OrdersByMonthChart } from "@/components/charts/OrderCharts";
@@ -55,8 +56,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
                 <tbody className="divide-y divide-line">
                   {o.openOldest.length === 0 && <tr><td colSpan={4} className="px-5 py-8 text-center text-muted">No open orders.</td></tr>}
                   {o.openOldest.map((r) => (
-                    <tr key={r.order_no} className="hover:bg-surface/60">
-                      <td className={td}><Link href={`/orders/${r.order_no}`} className="font-semibold text-brand hover:underline">{r.order_no}</Link></td>
+                    <tr key={r.order_key} className="hover:bg-surface/60">
+                      <td className={td}><Link href={orderHref(r.order_no, r.order_key)} className="font-semibold text-brand hover:underline">{r.order_no}</Link></td>
                       <td className={td + " max-w-[12rem] truncate"} title={r.client ?? ""}>{r.client}</td>
                       <td className={td + " whitespace-nowrap"}>{day(r.etd)}</td>
                       <td className={td + " num text-right"}>{r.done_lines}/{r.lines}</td>

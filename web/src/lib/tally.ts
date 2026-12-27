@@ -83,7 +83,7 @@ export async function partiesList(p: TallyParams) {
     `select count(*) n, sum(l.closing_balance) filter (where l.closing_balance > 0) debit, sum(-l.closing_balance) filter (where l.closing_balance < 0) credit from public.tally_ledgers l where ${w.sql}`, w.params);
   const total = Number(s.n), size = p.all ? 50000 : PAGE_SIZE, pages = Math.max(1, Math.ceil(total / size)), page = p.all ? 1 : Math.min(p.page, pages);
   const rows = await q<PartyRow>(
-    `with oc as (select app.party_key(client) k, count(*) n from public.v_orders where client is not null group by 1)
+    `with oc as (select app.party_key(client) k, count(*) n from public.v_orders_all where client is not null group by 1)
      select l.name, l.parent_group, l.gstin, l.state, l.closing_balance::text balance, coalesce(oc.n, 0)::text orders
        from public.tally_ledgers l left join oc on oc.k = app.party_key(l.name)
       where ${w.sql} order by abs(l.closing_balance) desc nulls last, l.name limit ${size} offset ${(page - 1) * size}`, w.params);

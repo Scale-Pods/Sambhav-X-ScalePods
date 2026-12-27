@@ -32,9 +32,9 @@ export async function trailList(show: TrailShow, search: string, page: number, e
        where v.voucher_type = 'Sales' and v.deleted_at is null and not v.is_cancelled${entity ? ` and v.company_id = ${co(entity)}` : ""}
          and ($1::text is null or v.voucher_no ilike $1 or v.party_ledger ilike $1 or v.buyer_order_no ilike $1 or v.vehicle_no ilike $1 or v.eway_bill_no ilike $1)
     ), ord as materialized (
-      select app.norm_text(po_no) n from public.v_orders where length(app.norm_text(po_no)) >= 4
+      select app.norm_text(po_no) n from public.v_orders_all where length(app.norm_text(po_no)) >= 4
     ), reg as materialized (
-      select app.norm_text(invoice_no) n, dispatch_date from public.v_vehicle_register
+      select app.norm_text(invoice_no) n, dispatch_date from public.v_vehicle_register_all
     ), docs as materialized (
       select app.norm_text(coalesce(nullif(extracted->>'po_number', ''), extracted->>'document_number')) n from public.documents where duplicate_of is null
     ), lotheat as materialized (
@@ -93,7 +93,7 @@ export async function trailDetail(id: string): Promise<Trail | null> {
     `select d.id, d.original_filename file, coalesce(nullif(d.extracted->>'po_number', ''), nullif(d.extracted->>'document_number', '')) po, nullif(d.extracted->>'buyer_name', '') buyer, d.review_status review
        from public.documents d where d.duplicate_of is null and app.norm_text(coalesce(nullif(d.extracted->>'po_number', ''), d.extracted->>'document_number')) = app.norm_text($1) order by d.created_at limit 5`, [v.po_ref]) : [];
   const po_orders = poOk ? await q<Trail["po_orders"][number]>(
-    `select order_no, client, po_no, order_date::text order_date, status from public.v_orders
+    `select order_no, client, po_no, order_date::text order_date, status from public.v_orders_all
       where length(app.norm_text(po_no)) >= 4 and (app.norm_text(po_no) = app.norm_text($1) or app.norm_text(po_no) like '%' || app.norm_text($1) || '%' or app.norm_text($1) like '%' || app.norm_text(po_no) || '%')
       order by order_date desc nulls last limit 5`, [v.po_ref]) : [];
 
@@ -113,7 +113,7 @@ export async function trailDetail(id: string): Promise<Trail | null> {
   }));
 
   const register = await q<Trail["register"][number]>(
-    `select dispatch_date::text dispatch_date, invoice_no, vehicle_no, weight_kg::float8 weight_kg, grade, row_no::int row_no, month_tab from public.v_vehicle_register
+    `select dispatch_date::text dispatch_date, invoice_no, vehicle_no, weight_kg::float8 weight_kg, grade, row_no::int row_no, month_tab from public.v_vehicle_register_all
       where app.norm_text(invoice_no) = app.norm_text(split_part($1, '/', 1)) and dispatch_date between $2::date - 3 and $2::date + 10 order by dispatch_date limit 4`, [v.voucher_no, v.date]);
 
   const same = (v.irn || v.eway_bill_no)

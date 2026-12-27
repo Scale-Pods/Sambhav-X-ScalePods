@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MoreMenu } from "./archive/MoreMenu";
 import { usePathname, useSearchParams } from "next/navigation";
 
 const TABS: [string, string][] = [
@@ -10,7 +11,7 @@ const TABS: [string, string][] = [
 const KEEP = ["entity", "p", "from", "to"];
 
 /** The sections of Invoices and payments. The company and period choice follows you from tab to tab. */
-export function PayTabs() {
+export function PayTabs({ canArchive = false }: { canArchive?: boolean }) {
   const path = usePathname();
   const sp = useSearchParams();
   const keep = new URLSearchParams();
@@ -27,6 +28,7 @@ export function PayTabs() {
           </Link>
         );
       })}
+      {canArchive && <MoreMenu items={[["/payments/archived", "Archived invoices and payments"]]} />}
     </nav>
   );
 }

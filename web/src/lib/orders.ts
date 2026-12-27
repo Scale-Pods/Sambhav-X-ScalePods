@@ -32,6 +32,7 @@ export type OrderRow = {
   order_date: string | null; etd: string | null; po_url: string | null; lines: string; done_lines: string; status: string; grades: string | null; material: string | null;
   transporters: string | null; vehicles: string | null; has_testing: boolean | null;
   app_order_id: string | null; // set for an order typed into the app, null for one from the sheet
+  order_key: string; // number and customer: the form gives some numbers to two customers
 };
 
 function orderWhere(p: OrderParams, withPeriod = true) {
@@ -50,12 +51,18 @@ export function ordersList(p: OrderParams): Promise<Page<OrderRow>> {
   return list<OrderRow>("v_orders", w, "entered_at desc nulls last, order_no_num desc nulls last, order_no desc", p, "lines");
 }
 
-export async function orderDetail(no: string) {
-  const [o, lines] = await Promise.all([
-    q<OrderRow>(`select * from public.v_orders where order_no = $1`, [no]),
-    q<Record<string, string | boolean | null>>(`select * from public.v_order_lines where order_no = $1 order by case when sr_no ~ '^[0-9]+$' then sr_no::int end nulls last, row_no`, [no]),
+/**
+ * The order (or orders: one number can belong to two customers) under a number, archived or not. `customer` picks one of them.
+ */
+export async function orderDetail(no: string, customer?: string) {
+  const found = await q<OrderRow>(`select * from public.v_orders_all where order_no = $1 order by entered_at desc nulls last`, [no]);
+  const order = customer !== undefined ? (found.find((o) => o.order_key === `${no}|${customer}`) ?? null) : found.length === 1 ? found[0] : null;
+  if (!order) return { order: null, others: found, lines: [], archivedId: null };
+  const [lines, archived] = await Promise.all([
+    q<Record<string, string | boolean | null>>(`select * from public.v_order_lines_all where order_key = $1 order by case when sr_no ~ '^[0-9]+$' then sr_no::int end nulls last, row_no`, [order.order_key]),
+    q<{ id: string }>(`select id from public.pay_hidden where kind = 'order' and row_key = $1`, [order.order_key]),
   ]);
-  return { order: o[0] ?? null, lines };
+  return { order, others: found.filter((o) => o.order_key !== order.order_key), lines, archivedId: archived[0]?.id ?? null };
 }
 
 /** Who entered an order typed into the app, and when. */
@@ -70,7 +77,7 @@ export type OrderFormOptions = { salespeople: string[]; clients: string[]; place
 /** Suggestions for the order form, taken from the last year and a half of orders, most used first. */
 export async function orderFormOptions(): Promise<OrderFormOptions> {
   const rows = await q<{ k: string; v: string }>(
-    `with l as (select * from public.v_order_lines where order_date >= current_date - 550),
+    `with l as (select * from public.v_order_lines_all where order_date >= current_date - 550),
      t as (select 'salespeople' k, btrim(salesperson) v from l union all select 'clients', btrim(client) from l union all select 'places', upper(btrim(delivery_location)) from l
            union all select 'grades', upper(btrim(grade)) from l union all select 'transporters', upper(btrim(transporter)) from l union all select 'labs', btrim(lab) from l
            union all select 'people', initcap(btrim(x)) from l, unnest(string_to_array(people_needed, ',')) x)
@@ -112,8 +119,8 @@ export async function orderOverview(p: OrderParams) {
       `select coalesce(material, '(not stated)') label, count(*) v from public.v_order_lines where ${w.sql} group by 1 order by 2 desc`, lineW()),
     run<{ label: string; v: string }>((w) =>
       `select t label, count(*) v from (select unnest(string_to_array(transporters, ', ')) t from public.v_orders where ${w.sql}) x where t is not null and upper(btrim(t)) not in ('NA','N/A','NO','PENDING','-','') group by 1 order by 2 desc limit 8`, mk()),
-    run<{ order_no: string; client: string | null; order_date: string | null; etd: string | null; lines: string; done_lines: string; salesperson: string | null }>((w) =>
-      `select order_no, client, order_date, etd, lines, done_lines, salesperson from public.v_orders where ${w.sql} and status = 'Open' order by etd asc nulls last, order_no_num desc limit 12`, mk(false)),
+    run<{ order_no: string; order_key: string; client: string | null; order_date: string | null; etd: string | null; lines: string; done_lines: string; salesperson: string | null }>((w) =>
+      `select order_no, order_key, client, order_date, etd, lines, done_lines, salesperson from public.v_orders where ${w.sql} and status = 'Open' order by etd asc nulls last, order_no_num desc limit 12`, mk(false)),
   ]);
   });
   return {
@@ -130,7 +137,7 @@ export async function orderOverview(p: OrderParams) {
 }
 
 // ---------------------------------------------------------------- vehicle / outward register
-export type TripRow = { month_tab: string; row_no: number; plot: string; vehicle_no: string | null; grade: string | null; dispatch_date: string | null; invoice_no: string | null; weight_kg: string | null; entity: string | null };
+export type TripRow = { month_tab: string; row_no: number; plot: string; vehicle_no: string | null; grade: string | null; dispatch_date: string | null; invoice_no: string | null; weight_kg: string | null; entity: string | null; ref: string };
 
 function tripWhere(p: OrderParams, search = true) {
   const w = new W();
