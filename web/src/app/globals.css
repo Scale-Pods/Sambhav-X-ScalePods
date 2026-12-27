@@ -132,6 +132,9 @@ main table :is(td, th) { overflow-wrap: anywhere; }
 /* For a table with one very long column (the clients list's contacts): words break only when they must, so that column cannot squeeze the
    others down to one letter a line. */
 main table.whole-words :is(td, th) { overflow-wrap: break-word; }
+/* The one exception: a copy of a Google Sheet (Dispatch FMS) keeps each cell on one line and scrolls sideways inside its own box, as the sheet does. */
+main table.sheet-grid { max-width: none; }
+main table.sheet-grid :is(td, th) { overflow-wrap: normal !important; white-space: nowrap !important; }
 @media (max-width: 1279px) {
   main table :is(td, th).whitespace-nowrap:not(.num), main table :is(td, th).truncate:not(.num) { white-space: normal; }
 }

@@ -48,7 +48,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
     const href = url ?? (/^https?:\/\/\S+$/i.test(text) ? text : undefined);
     return href && /^https?:\/\//i.test(href) ? <a href={href} target="_blank" rel="noreferrer" className="text-brand underline">{text || "link"}</a> : text;
   };
-  const gridCell = "border-b border-r border-line px-2 py-1 text-[0.8rem] whitespace-nowrap max-w-[22rem] overflow-hidden text-ellipsis";
+  const gridCell = "border-b border-r border-line px-2 py-1 text-[0.8rem] whitespace-nowrap";
+  const clip = "max-w-[22rem] truncate"; // a very long cell is cut off with …, as a narrow sheet column would show it
 
   return (
     <div className="space-y-3">
@@ -62,7 +63,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
 
       <Card>
         <div className="max-h-[68vh] overflow-auto">
-          <table data-keep-table className="no-grid border-separate border-spacing-0">
+          <table data-keep-table className="sheet-grid no-grid w-max min-w-full border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr>
                 <th className={gridCell + " sticky left-0 z-20 bg-surface"} aria-label="Row" />
@@ -71,7 +72,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
               {heads.map((r) => (
                 <tr key={r.row_no}>
                   <th className={gridCell + " num sticky left-0 z-20 bg-surface text-right font-normal text-muted"}>{r.row_no}</th>
-                  {cols.map((c) => <th key={c} className={gridCell + " bg-card text-left font-semibold"}>{r.cells[c] ?? ""}</th>)}
+                  {cols.map((c) => <th key={c} className={gridCell + " bg-card text-left font-semibold"}><div className={clip}>{r.cells[c] ?? ""}</div></th>)}
                 </tr>
               ))}
             </thead>
@@ -80,7 +81,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
               {data.rows.map((r) => (
                 <tr key={r.row_no} className="hover:bg-surface/60">
                   <th className={gridCell + " num sticky left-0 bg-surface text-right font-normal text-muted"}>{r.row_no}</th>
-                  {cols.map((c) => <td key={c} className={gridCell} title={(r.cells[c] ?? "").length > 40 ? r.cells[c] : undefined}>{cell(r.cells[c] ?? "", r.links?.[String(c)])}</td>)}
+                  {cols.map((c) => <td key={c} className={gridCell} title={(r.cells[c] ?? "").length > 40 ? r.cells[c] : undefined}><div className={clip}>{cell(r.cells[c] ?? "", r.links?.[String(c)])}</div></td>)}
                 </tr>
               ))}
             </tbody>
