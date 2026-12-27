@@ -80,7 +80,6 @@ const PAGES: AppPage[] = [
   { path: "/summary", title: "Summary", what: "stock by grade and thickness", who: "all" },
   { path: "/plates", title: "Plates", what: "every plate with heat and plate number, filters, plate history", who: "all" },
   { path: "/stock-check", title: "Stock check", what: "do we have this plate: type grade and size", who: "all" },
-  { path: "/count", title: "Physical count", what: "count the yard and settle differences", who: "all" },
   { path: "/mill-orders", title: "Mill orders", what: "what was ordered from the mills and what has arrived; vehicle weights", who: "all" },
   { path: "/documents", title: "Documents", what: "upload a PO, enquiry, vendor invoice or mill certificate to be read and confirmed", who: "docs" },
   { path: "/drafts", title: "Drafts", what: "orders and enquiries confirmed from documents, waiting to be worked on", who: "docs" },

@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { removePo, setReceived, setSoNo } from "./actions";
+import { Check, Plus } from "lucide-react";
+import { addLine, setReceived, setSoNo } from "./actions";
 
 const box = "rounded-md border border-line bg-field px-2 py-1 text-[0.88rem] text-ink";
+const toNumber = (s: string) => { const n = Number(s.replace(/,/g, "").trim()); return s.trim() && Number.isFinite(n) ? n : null; };
 
 /** A value typed straight into the list and saved when the box is left or Enter is pressed. */
 function Typed({ initial, label, width, numeric, save }: { initial: string; label: string; width: string; numeric?: boolean; save: (v: string) => Promise<{ ok: boolean; error?: string }> }) {
@@ -36,20 +38,58 @@ export function ReceivedInput({ lineId, kg, label }: { lineId: string; kg: strin
   );
 }
 
-export function SoInput({ uploadId, so }: { uploadId: string; so: string }) {
-  return <Typed initial={so} label="Mill SO number" width="w-24" save={(v) => setSoNo(uploadId, v)} />;
-}
-
-export function RemovePo({ uploadId, po }: { uploadId: string; po: string }) {
+/** One press: everything ordered for this size has come. */
+export function MarkReceived({ lineId, ordered }: { lineId: string; ordered: number }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   return (
     <>
-      <button type="button" disabled={pending} className="text-[0.84rem] font-medium text-bad hover:underline disabled:opacity-60"
-        onClick={() => { if (confirm(`Remove PO ${po}? Its lines and the uploaded file are deleted.`)) start(async () => { const r = await removePo(uploadId); if (!r.ok) setError(r.error); }); }}>
-        {pending ? "Removing…" : "Remove"}
+      <button type="button" disabled={pending} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-line px-2 py-1 text-[0.8rem] font-medium text-ink hover:bg-surface disabled:opacity-60"
+        onClick={() => start(async () => { const r = await setReceived(lineId, ordered); setError(r.ok ? "" : r.error); })}>
+        <Check className="h-3.5 w-3.5" /> {pending ? "Saving…" : "Mark received"}
       </button>
-      {error && <span role="status" className="text-[0.8rem] text-bad">{error}</span>}
+      {error && <span role="status" className="block text-[0.76rem] text-bad">{error}</span>}
     </>
+  );
+}
+
+export function SoInput({ uploadId, so }: { uploadId: string; so: string }) {
+  return <Typed initial={so} label="Mill SO number" width="w-24" save={(v) => setSoNo(uploadId, v)} />;
+}
+
+const EMPTY = { grade: "", t: "", w: "", l: "", kg: "", rate: "" };
+const FIELDS: [keyof typeof EMPTY, string, string][] = [["t", "Thickness (mm)", "w-24"], ["w", "Width (mm)", "w-24"], ["l", "Length (mm)", "w-24"], ["kg", "Ordered (kg)", "w-28"], ["rate", "Rate (₹ per MT)", "w-28"], ["grade", "Grade (if different)", "w-44"]];
+
+/** Another size on an order that is already in the list. */
+export function AddSize({ poNo }: { poNo: string }) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState(EMPTY);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  if (!open) {
+    return (
+      <button type="button" className="mt-2 inline-flex items-center gap-1.5 text-[0.84rem] font-medium text-brand hover:underline" onClick={() => setOpen(true)}>
+        <Plus className="h-4 w-4" /> Add a size
+      </button>
+    );
+  }
+  return (
+    <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => {
+      e.preventDefault();
+      start(async () => {
+        const r = await addLine(poNo, { grade: v.grade, thickness: toNumber(v.t), width: toNumber(v.w), length: toNumber(v.l), rate: toNumber(v.rate), kg: toNumber(v.kg) });
+        if (!r.ok) return setError(r.error);
+        setV(EMPTY); setError(""); setOpen(false);
+      });
+    }}>
+      {FIELDS.map(([k, label, width]) => (
+        <label key={k} className="text-[0.76rem] text-muted">{label}
+          <input className={`${box} block ${width}`} inputMode={k === "grade" ? "text" : "decimal"} required={k === "t" || k === "kg"} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+        </label>
+      ))}
+      <button type="submit" disabled={pending} className="rounded-md bg-brand px-3.5 py-1.5 text-[0.86rem] font-semibold text-white hover:bg-brand-dark disabled:opacity-60">{pending ? "Saving…" : "Add"}</button>
+      <button type="button" className="rounded-md border border-line px-3 py-1.5 text-[0.86rem] font-medium text-ink hover:bg-surface" onClick={() => { setOpen(false); setError(""); }}>Cancel</button>
+      {error && <span role="status" className="w-full text-[0.82rem] text-bad">{error}</span>}
+    </form>
   );
 }

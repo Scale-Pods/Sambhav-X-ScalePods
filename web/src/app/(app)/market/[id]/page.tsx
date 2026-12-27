@@ -8,6 +8,7 @@ import { Card, Skeleton, Th, td } from "@/components/ui";
 import { rupees, rupeesShort } from "@/lib/money";
 import { marketChoices, marketCompany, readFilters } from "@/lib/market/data";
 import { RELEVANCE, SEGMENTS } from "@/lib/market/labels";
+import { RemoveButton } from "@/components/RemoveButton";
 import { AssignOne, FollowupForm } from "../Forms";
 import { day, Locked, Relation, Status, Tier } from "../parts";
 
@@ -64,7 +65,10 @@ async function Body({ params }: { params: P }) {
             <ul className="max-h-72 divide-y divide-line overflow-auto border-t border-line">
               {notes.map((n) => (
                 <li key={n.id} className="px-5 py-3 text-[0.9rem]">
-                  <span className="flex flex-wrap items-center gap-2"><Status status={n.status} /><span className="text-[0.78rem] text-muted">{n.at}{n.by ? ` · ${n.by}` : ""}{n.nextDate ? ` · next ${day(n.nextDate)}` : ""}</span></span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Status status={n.status} /><span className="text-[0.78rem] text-muted">{n.at}{n.by ? ` · ${n.by}` : ""}{n.nextDate ? ` · next ${day(n.nextDate)}` : ""}</span>
+                    {(admin || n.staffId === me?.id) && <span className="ml-auto"><RemoveButton kind="market_note" id={n.id} icon label="Remove this entry" question="Remove this follow-up entry? The company goes back to what the entry before it said." /></span>}
+                  </span>
                   {n.note && <span className="mt-1 block whitespace-pre-wrap">{n.note}</span>}
                 </li>
               ))}

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Badge, Card, PageHeader, Skeleton, td, Th } from "@/components/ui";
-import { canExport, canUploadDocs, currentStaff } from "@/lib/auth";
+import { canDecide, canExport, canUploadDocs, currentStaff } from "@/lib/auth";
+import { RemoveButton } from "@/components/RemoveButton";
 import { SHOWS, aiSpendToday, documentsList, expireStuckDocuments, type DocRow, type Show } from "@/lib/documents";
 import { KIND } from "@/lib/docreader/labels";
 import { UploadBox } from "./UploadBox";
@@ -63,7 +64,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
             <table className="w-full">
               <thead><tr className="border-b border-line">
                 <Th>File</Th><Th info="What the document was read as: a customer PO, an enquiry, a vendor invoice or a mill certificate.">Kind</Th><Th info="The buyer, vendor or mill named on the document.">From</Th><Th info="The number on the document: PO number, invoice number or certificate number.">Ref</Th><Th>Date</Th>
-                <Th right>Lines</Th><Th right>Checks</Th><Th info="Reading: still being read. To review: waiting for a person to check and confirm. Confirmed: approved. Rejected: not usable. Not read: could not be read. Copy: the same file was uploaded before.">Status</Th><Th info="When the file was uploaded.">Uploaded</Th>
+                <Th right>Lines</Th><Th right>Checks</Th><Th info="Reading: still being read. To review: waiting for a person to check and confirm. Confirmed: approved. Rejected: not usable. Not read: could not be read. Copy: the same file was uploaded before.">Status</Th><Th info="When the file was uploaded.">Uploaded</Th>{canDecide(me?.role) && <th />}
               </tr></thead>
               <tbody className="divide-y divide-line">
                 {rows.map((d) => (
@@ -77,6 +78,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                     <td className={td + " text-right"}>{d.amber ? <Badge tone="warning">{d.amber} to check</Badge> : d.kind ? <span className="text-ok">clear</span> : null}{d.second ? <span className="ml-1.5 text-[0.75rem] text-muted" title="Read twice: the stronger model checked it">×2</span> : null}</td>
                     <td className={td}>{status(d)}</td>
                     <td className={td + " whitespace-nowrap text-muted"}>{when(d.created_at)}{d.uploaded_by ? ` · ${d.uploaded_by.split(" ")[0]}` : ""}</td>
+                    {canDecide(me?.role) && <td className={td + " text-right"}><RemoveButton kind="document" id={d.id} icon label={`Remove ${d.original_filename}`} question={`Remove ${d.original_filename} from the documents?`} /></td>}
                   </tr>
                 ))}
               </tbody>

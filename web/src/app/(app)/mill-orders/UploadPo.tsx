@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Upload } from "lucide-react";
+import { PencilLine, Plus, Trash2, Upload } from "lucide-react";
 import type { PoDraft, PoLine } from "@/lib/millpo/parse";
 
 type Read = { ok: boolean; error?: string; draft?: PoDraft; readBy?: "rules" | "ai"; exists?: boolean };
@@ -34,9 +34,15 @@ export function UploadPo() {
   const [file, setFile] = useState<File | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
-  const [readBy, setReadBy] = useState<"rules" | "ai">("rules");
+  const [readBy, setReadBy] = useState<"rules" | "ai" | "manual">("rules");
 
   const close = () => { setForm(null); setFile(null); setNotes([]); if (input.current) input.current.value = ""; };
+
+  /** An order with no file: the same form, empty. */
+  function typeIt() {
+    setMsg(null); setFile(null); setNotes([]); setReadBy("manual");
+    setForm({ po_no: "", po_date: "", company: "", mill: "", so_no: "", rows: [{ ...EMPTY }] });
+  }
 
   async function read(picked: File) {
     setBusy("read"); setMsg(null); setForm(null);
@@ -59,7 +65,7 @@ export function UploadPo() {
   }
 
   async function save() {
-    if (!form || !file) return;
+    if (!form || (!file && readBy !== "manual")) return;
     setBusy("save"); setMsg(null);
     try {
       const draft: PoDraft = {
@@ -67,7 +73,7 @@ export function UploadPo() {
         lines: form.rows.filter((r) => Object.values(r).some((v) => v.trim())).map((r) => ({ grade: r.grade, thickness_mm: num(r.thickness_mm), width_mm: num(r.width_mm), length_mm: num(r.length_mm), tonnes: num(r.tonnes), rate_per_t: num(r.rate_per_t) })),
       };
       const body = new FormData();
-      body.set("file", file);
+      if (file) body.set("file", file);
       body.set("data", JSON.stringify({ draft, readBy }));
       const r = (await (await fetch("/api/mill-orders/save", { method: "POST", body })).json()) as Read;
       if (!r.ok) return setMsg({ good: false, text: r.error ?? "It could not be saved." });
@@ -93,13 +99,16 @@ export function UploadPo() {
         <label htmlFor="po-file" className={"inline-flex cursor-pointer items-center gap-2 rounded-md bg-brand px-4 py-2 text-[0.9rem] font-semibold text-white hover:bg-brand-dark " + (busy ? "pointer-events-none opacity-60" : "")}>
           <Upload className="h-4 w-4" /> {busy === "read" ? "Reading the file…" : "Upload a purchase order"}
         </label>
+        <button type="button" disabled={!!busy} onClick={typeIt} className="inline-flex items-center gap-2 rounded-md border border-line px-4 py-2 text-[0.9rem] font-semibold text-ink hover:bg-surface disabled:opacity-60">
+          <PencilLine className="h-4 w-4" /> Add by hand
+        </button>
         <p className="text-[0.85rem] text-muted">Word, Excel, PDF or a photo. You check what was read before it is saved.</p>
         {msg && <p role="status" className={"w-full text-[0.9rem] font-medium " + (msg.good ? "text-ok" : "text-bad")}>{msg.text}</p>}
       </div>
 
       {form && (
         <div className="border-t border-line px-4 py-4 sm:px-5">
-          <p className="mb-3 text-[0.92rem] font-semibold">Check what was read from {file?.name}{readBy === "ai" ? " (read by AI, so compare it with the file)" : ""}</p>
+          <p className="mb-3 text-[0.92rem] font-semibold">{file ? <>Check what was read from {file.name}{readBy === "ai" ? " (read by AI, so compare it with the file)" : ""}</> : "New purchase order"}</p>
           {notes.length > 0 && <ul className="mb-3 list-disc rounded-md bg-warn-soft py-2 pl-8 pr-3 text-[0.86rem] text-warn">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <label className="text-[0.8rem] text-muted">PO number<input className={box} value={form.po_no} onChange={(e) => set("po_no", e.target.value)} /></label>

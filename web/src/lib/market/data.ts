@@ -122,10 +122,10 @@ export async function marketChoices(f: Filters, admin: boolean) {
   });
 }
 
-export type Note = { id: string; status: string; nextDate: string | null; note: string | null; at: string; by: string | null; companyId: string; company: string };
+export type Note = { id: string; staffId: string | null; status: string; nextDate: string | null; note: string | null; at: string; by: string | null; companyId: string; company: string };
 
 const NOTE = `select n.id, n.status, to_char(n.next_date, 'YYYY-MM-DD') as "nextDate", n.note, to_char(n.created_at at time zone 'Asia/Kolkata', 'DD-MM-YYYY HH24:MI') as at,
-  p.full_name as by, c.id as "companyId", c.name as company
+  p.full_name as by, n.staff_id as "staffId", c.id as "companyId", c.name as company
   from public.market_notes n join public.market_companies c on c.id = n.company_id left join public.staff p on p.id = n.staff_id`;
 
 export async function marketCompany(id: string) {

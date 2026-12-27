@@ -24,7 +24,7 @@ export function kindOf(bytes: Buffer, name: string): PoKind {
   throw new PoFileError("Upload a Word (.docx), Excel (.xlsx), PDF or picture file.");
 }
 
-async function excelTokens(bytes: Buffer): Promise<string[]> {
+export async function excelTokens(bytes: Buffer): Promise<string[]> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes as unknown as ArrayBuffer);
   const out: string[] = [];

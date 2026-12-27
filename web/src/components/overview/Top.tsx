@@ -58,7 +58,6 @@ export async function AttentionList({ f, pay, ord, sp }: OverviewProps) {
     add("warn", neg, `${f0.format(neg)} grade and thickness ${s(neg, "line shows", "lines show")} more sold than bought`, "/summary");
     if (ts.tone === "warn") items.push({ tone: "warn", text: `Tally: ${ts.line.toLowerCase()}`, href: "/tally" });
     add("info", c.drafts, `${f0.format(c.drafts)} ${s(c.drafts, "draft is", "drafts are")} open`, "/drafts");
-    if (c.session?.status === "review") items.push({ tone: "info", text: `The physical count "${c.session.name}" is ready for review`, href: "/count" });
     if (ts.tone === "wait") items.push({ tone: "info", text: "Tally figures are waiting for the first sync from the Tally PC", href: "/tally" });
 
     const order = { bad: 0, warn: 1, info: 2 } as const;

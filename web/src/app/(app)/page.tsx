@@ -18,7 +18,7 @@ export default function Overview({ searchParams }: { searchParams: SP }) {
     <>
       <PageHeader
         title="Business overview"
-        hint="Stock, money, orders, mail, Tally and the physical count on one page, worked out from your records and never typed by hand."
+        hint="Stock, money, orders, mail and Tally on one page, worked out from your records and never typed by hand."
         help="Each part is a short version of its own page: open the part's link for the full page. The period and the stock book apply to stock, mail and the money and order totals; the Company choice applies to money and orders. Debtors, creditors and open orders are always today's position."
       />
       <Suspense fallback={<><StatsSkeleton /><Card className="mt-6"><Skeleton rows={6} /></Card></>}>

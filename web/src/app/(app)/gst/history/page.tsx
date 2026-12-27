@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Lock } from "lucide-react";
-import { canExport, canSeeBusiness, currentStaff } from "@/lib/auth";
+import { canDecide, canExport, canSeeBusiness, currentStaff } from "@/lib/auth";
+import { RemoveButton } from "@/components/RemoveButton";
 import { inDates, parseFilter } from "@/lib/filters";
 import { date } from "@/lib/format";
 import { gstCompanies, gstFiles, monthName } from "@/lib/gst/data";
@@ -37,7 +38,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   // the day it was uploaded, in India time
   const uploadedOn = (at: string) => new Date(Date.parse(at) + 5.5 * 3_600_000).toISOString().slice(0, 10);
   const files = all.filter((x) => inDates(uploadedOn(x.uploadedAt), f));
-  const download = canExport(me?.role);
+  const download = canExport(me?.role), removable = canDecide(me?.role);
 
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]}
@@ -48,7 +49,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="border-b border-line"><tr><Th>Month</Th><Th right>Rows</Th><Th>Portal date</Th><Th>Uploaded</Th><Th>File</Th></tr></thead>
+              <thead className="border-b border-line"><tr><Th>Month</Th><Th right>Rows</Th><Th>Portal date</Th><Th>Uploaded</Th><Th>File</Th>{removable && <th />}</tr></thead>
               <tbody className="divide-y divide-line">
                 {files.map((x) => (
                   <tr key={x.id}>
@@ -57,6 +58,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                     <td className={td}>{x.generatedOn ? date(x.generatedOn) : "-"}</td>
                     <td className={td}>{date(uploadedOn(x.uploadedAt))}<span className="block text-[0.78rem] text-muted">{x.uploadedBy}</span></td>
                     <td className={td}>{download ? <a className="text-brand hover:underline" href={`/api/gst/file/${x.id}`}>{x.fileName}</a> : x.fileName}</td>
+                    {removable && <td className={td + " text-right"}><RemoveButton kind="gst" id={x.id} icon label={`Remove the ${monthName(x.period)} upload`} question={`Remove the GSTR-2B for ${monthName(x.period)} (${x.invoices} rows) and its file?`} /></td>}
                   </tr>
                 ))}
               </tbody>

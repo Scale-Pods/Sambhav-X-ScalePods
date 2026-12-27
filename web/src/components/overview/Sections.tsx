@@ -246,14 +246,12 @@ export async function TallySection({ pay }: OverviewProps) {
 export async function ControlSection() {
   return safe("Count and control", async () => {
     const c = await loadControl();
-    const ses = c.session;
     return (
-      <Section id="control" title="Count and control" hint="The physical count, what waits for a decision, and the documents and drafts the AI has prepared." href="/review" linkLabel="Open Needs review">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <Section id="control" title="Control" hint="What waits for a decision, and the documents and drafts the AI has prepared." href="/review" linkLabel="Open Needs review">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <TileLink href="/review"><Stat label="Needs a decision" value={f0.format(c.decide)} sub={`${f0.format(c.old_notes)} old sheet notes kept apart`} tone="accent" /></TileLink>
           <TileLink href="/documents"><Stat label="Documents to review" value={f0.format(c.docs_review)} sub={c.docs_failed ? `${f0.format(c.docs_failed)} could not be read` : "none failed"} /></TileLink>
           <TileLink href="/drafts"><Stat label="Open drafts" value={f0.format(c.drafts)} sub="orders and enquiries to work from" /></TileLink>
-          <TileLink href="/count"><Stat label="Physical count" value={ses ? ses.status[0].toUpperCase() + ses.status.slice(1) : "None started"} sub={ses ? `${ses.name}: ${f0.format(Number(ses.lines))} plates counted` : "no count session yet"} /></TileLink>
           <TileLink href="/mill-orders"><Stat label="Still to arrive from mills" value={weight(c.mill.pending_kg, "t")} unit="t" sub={`${f0.format(c.mill.open_lines)} of ${f0.format(c.mill.lines)} mill order lines open`} /></TileLink>
         </div>
       </Section>

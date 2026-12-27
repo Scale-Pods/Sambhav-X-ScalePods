@@ -16,18 +16,19 @@ export async function POST(req: NextRequest) {
   try {
     const form = await req.formData();
     const file = form.get("file");
-    if (!(file instanceof File) || file.size < 1 || file.size > MAX_BYTES) return fail("The file is missing or over 4 MB.");
     const body = JSON.parse(String(form.get("data") ?? "")) as { draft: PoDraft; readBy?: string };
     const d = body.draft;
+    const typed = body.readBy === "manual"; // an order entered by hand has no file
+    if (!typed && (!(file instanceof File) || file.size < 1 || file.size > MAX_BYTES)) return fail("The file is missing or over 4 MB.");
     const lines = (Array.isArray(d?.lines) ? d.lines : []).map((l) => ({
       grade: String(l.grade ?? ""), thickness_mm: positive(l.thickness_mm), width_mm: positive(l.width_mm), length_mm: positive(l.length_mm),
       ordered_kg: positive(l.tonnes) ? Math.round(l.tonnes! * 1000 * 100) / 100 : null, rate_per_t: positive(l.rate_per_t),
     }));
-    const bytes = Buffer.from(await file.arrayBuffer());
-    const { mime } = kindOf(bytes, file.name);
+    const attached = !typed && file instanceof File ? { name: file.name, bytes: Buffer.from(await file.arrayBuffer()) } : null;
     await call(`select public.save_mill_po($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)`, [
       String(d.po_no ?? ""), String(d.company ?? ""), String(d.mill ?? ""), /^\d{4}-\d{2}-\d{2}$/.test(d.po_date ?? "") ? d.po_date : null, String(d.so_no ?? ""),
-      file.name, mime, bytes.toString("base64"), body.readBy === "ai" ? "ai" : "rules", JSON.stringify(lines)]);
+      attached?.name ?? null, attached ? kindOf(attached.bytes, attached.name).mime : null, attached ? attached.bytes.toString("base64") : null,
+      typed ? "manual" : body.readBy === "ai" ? "ai" : "rules", JSON.stringify(lines)]);
     return NextResponse.json({ ok: true });
   } catch (e) {
     if (e instanceof PoFileError) return fail(e.message);
