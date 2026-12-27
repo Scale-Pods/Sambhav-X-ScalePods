@@ -36,13 +36,17 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const src = await sheetSource(KEY);
   const tabs = (src?.tabs ?? []).filter((t) => !t.hidden);
   if (!src || tabs.length === 0) return <Card><p className="px-5 py-10 text-muted">The Dispatch FMS sheet has not been copied yet.</p></Card>;
-  const tab = tabs.find((t) => t.title === sp.tab)?.title ?? tabs[0].title;
+  // opens on the Dispatch tab, showing the orders that are in All orders
+  const tab = (tabs.find((t) => t.title === sp.tab) ?? tabs.find((t) => t.title === "Dispatch") ?? tabs[0]).title;
+  const dispatch = tab === "Dispatch";
+  const every = sp.rows === "all";
+  const keep = dispatch ? (every ? "filled" : "current") : undefined;
   const search = (sp.q ?? "").trim().slice(0, 100);
-  // with no page asked for, open where the sheet is being worked on: its last rows
-  const [data, counts] = await Promise.all([sheetTab(KEY, tab, sp.page ? Number(sp.page) || 1 : 100000, search), tabCounts(KEY)]);
+  // with no page asked for, open where the sheet is being worked on: its last rows (the current orders are one short list, read from the top)
+  const [data, counts] = await Promise.all([sheetTab(KEY, tab, sp.page ? Number(sp.page) || 1 : keep === "current" ? 1 : 100000, search, undefined, keep), tabCounts(KEY)]);
   const cols = Array.from({ length: Math.max(data.width, 1) }, (_, i) => i);
   const heads = data.frozen.length ? data.frozen : data.header ? [data.header] : [];
-  const at = (changes: Record<string, string>) => "/orders/fms?" + new URLSearchParams({ tab, ...(search ? { q: search } : {}), ...changes }).toString();
+  const at = (changes: Record<string, string>) => "/orders/fms?" + new URLSearchParams({ tab, ...(search ? { q: search } : {}), ...(dispatch && every ? { rows: "all" } : {}), ...changes }).toString();
 
   const cell = (text: string, url: string | undefined) => {
     const href = url ?? (/^https?:\/\/\S+$/i.test(text) ? text : undefined);
@@ -60,6 +64,15 @@ async function Body({ searchParams }: { searchParams: SP }) {
           <ExternalLink className="h-4 w-4" /> Open in Google Sheets
         </a>
       </div>
+
+      {dispatch && (
+        <p className="text-[0.86rem] text-muted">
+          {every ? `Every order row of the sheet: ${data.total.toLocaleString("en-IN")} rows. ` : `Only the orders in All orders: ${data.total.toLocaleString("en-IN")} rows. `}
+          <Link href={"/orders/fms?" + new URLSearchParams({ tab, ...(search ? { q: search } : {}), ...(every ? {} : { rows: "all" }) }).toString()} className="font-semibold text-brand hover:underline">
+            {every ? "Show only the current orders" : "Show every order in the sheet"}
+          </Link>
+        </p>
+      )}
 
       <Card>
         <div className="max-h-[68vh] overflow-auto">
@@ -94,7 +107,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
             {tabs.map((t) => (
               <Link key={t.title} href={"/orders/fms?" + new URLSearchParams({ tab: t.title }).toString()} aria-current={t.title === tab ? "page" : undefined}
                 className={"rounded-md px-3 py-1.5 text-[0.85rem] font-medium " + (t.title === tab ? "bg-ink text-surface" : "text-muted hover:text-ink")}>
-                {t.title} <span className="num text-[0.72rem] opacity-70">{(counts[t.title] ?? 0).toLocaleString("en-IN")}</span>
+                {t.title} <span className="num text-[0.72rem] opacity-70">{t.title !== "Dispatch" ? (counts[t.title] ?? 0).toLocaleString("en-IN") : t.title === tab ? data.total.toLocaleString("en-IN") : ""}</span>
               </Link>
             ))}
           </nav>

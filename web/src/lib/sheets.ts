@@ -50,9 +50,19 @@ export type TabData = { header: SheetRow | null; frozen: SheetRow[]; rows: Sheet
  * per-tab facts worked out at each sync; the rows follow in sheet order, a page at a time. `search` matches any cell.
  * Everything is read in one transaction, so a tab costs two quick queries (three when searching or filtering).
  */
-export async function sheetTab(key: string, tab: string, page: number, search: string, st?: ColState): Promise<TabData> {
-  return sheetTabImpl(key, tab, page, search, st);
+export async function sheetTab(key: string, tab: string, page: number, search: string, st?: ColState, keep?: DispatchRows): Promise<TabData> {
+  return sheetTabImpl(key, tab, page, search, st, keep);
 }
+
+/**
+ * Which rows of the Dispatch FMS "Dispatch" tab to read: those of the orders in All orders (not archived), or every row that holds an order.
+ * The tab's hundreds of empty rows with only an unticked box are left out either way.
+ */
+export type DispatchRows = "current" | "filled";
+const DISPATCH_ROWS: Record<DispatchRows, string> = {
+  current: "btrim(cells->>2) || '|' || app.party_key(cells->>7) in (select order_key from public.v_orders)",
+  filled: "btrim(coalesce(cells->>2, '')) <> ''",
+};
 
 // Column filters on a sheet copy. A column is "c" + its position (c0 = column A). The cells are text, so a number filter reads a cell as a number
 // only when it looks like one (commas allowed).
@@ -89,7 +99,7 @@ export async function sheetValues(key: string, tab: string, col: string, search:
   });
 }
 
-async function sheetTabImpl(key: string, tab: string, page: number, search: string, st?: ColState): Promise<TabData> {
+async function sheetTabImpl(key: string, tab: string, page: number, search: string, st?: ColState, keep?: DispatchRows): Promise<TabData> {
   return qTx(async (q) => {
     const [m] = await q<{ header_row: number | null; frozen: SheetRow[]; total: number; width: number }>(
       `select header_row, frozen, total, width from public.v_sheet_tab_meta where source_key = $1 and tab = $2`, [key, tab]);
@@ -98,7 +108,8 @@ async function sheetTabImpl(key: string, tab: string, page: number, search: stri
     const like = search ? `%${search.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null;
     let total = m.total;
     const params: unknown[] = [key, tab, after, like];
-    const filtered = sheetFilters(st, params);
+    const chosen = sheetFilters(st, params);
+    const filtered = keep ? (chosen === "true" ? DISPATCH_ROWS[keep] : `${chosen} and ${DISPATCH_ROWS[keep]}`) : chosen;
     const si = st?.sort ? colIndex(st.sort.col) : null;
     const dir = st?.sort?.desc ? "desc" : "asc";
     const order = si == null ? "row_no" : `${NUM(si)} ${dir} nulls last, nullif(btrim(cells->>${si}), '') ${dir} nulls last, row_no`;
