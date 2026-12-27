@@ -9,7 +9,9 @@ import { ArchiveOne, RestoreOne } from "@/components/archive/Buttons";
 import { orderItem } from "@/lib/archive/items";
 import { orderHref } from "@/lib/archive/types";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
-import { appOrderBy, orderDetail } from "@/lib/orders";
+import { appOrderBy, orderDetail, orderFiles } from "@/lib/orders";
+import { RemoveButton } from "@/components/RemoveButton";
+import { AttachButton } from "../Attach";
 import { SentButton, TransportForm } from "./Manual";
 
 type P = Promise<{ no: string }>;
@@ -39,7 +41,7 @@ async function Body({ params, searchParams }: { params: P; searchParams: SP }) {
     );
   }
   const appId = order.app_order_id;
-  const [me, by] = await Promise.all([currentStaff(), appId ? appOrderBy(appId) : null]);
+  const [me, by, files] = await Promise.all([currentStaff(), appId ? appOrderBy(appId) : null, orderFiles([order.order_key])]);
   const canChange = canUploadDocs(me?.role);
   const first = lines[0] ?? {};
   const facts: [string, string][] = [
@@ -98,6 +100,26 @@ async function Body({ params, searchParams }: { params: P; searchParams: SP }) {
 
       <Card title={`Lines (${lines.length})`}>
         <PayTable cols={cols} rows={lines} />
+      </Card>
+
+      <Card title="PO and invoices">
+        <ul className="divide-y divide-line">
+          {files.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-[0.9rem]">
+              <Badge tone="info">{f.kind === "po" ? "PO" : "Invoice"}</Badge>
+              <a href={`/api/orders/attachment/${f.id}`} target="_blank" rel="noreferrer" className="min-w-0 font-medium text-brand hover:underline [overflow-wrap:anywhere]">{f.file_name}</a>
+              <span className="text-[0.82rem] text-muted">{[f.by, f.at].filter(Boolean).join(" · ")}</span>
+              {canDecide(me?.role) && <span className="ml-auto"><RemoveButton kind="order_file" id={f.id} icon label={`Remove ${f.file_name}`} done={`Removed ${f.file_name}`} question={`Remove ${f.file_name} from this order?`} /></span>}
+            </li>
+          ))}
+          {files.length === 0 && <li className="px-5 py-3 text-[0.9rem] text-muted">Nothing attached yet{order.po_url ? " (the PO from the order form opens with the button at the top)" : ""}.</li>}
+        </ul>
+        {canChange && (
+          <div className="flex flex-wrap items-start gap-2 border-t border-line px-5 py-3">
+            <AttachButton orderKey={order.order_key} orderNo={order.order_no} kind="po" />
+            <AttachButton orderKey={order.order_key} orderNo={order.order_no} kind="invoice" />
+          </div>
+        )}
       </Card>
 
       {appId && canChange && (

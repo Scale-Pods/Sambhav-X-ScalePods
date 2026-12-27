@@ -12,7 +12,7 @@ export default function NewOrderPage() {
 
 const STEPS: [string, string][] = [
   ["Enter each order only once.", "Use the Google order form or this page, not both, or the order is counted twice."],
-  ["Client details.", "Choose the company, then type the concern person, client name, PO number and dates. Attach the customer's PO if you have it."],
+  ["Client details.", "Choose the company, then type the concern person, client name, PO number and dates. Attach the customer's PO, and the invoice if it is already made. Both can also be added later from All orders."],
   ["Order entries.", "One box for each grade and size. Write the size as you do in the form. Press “Add another item” for the next one."],
   ["Other details, charges, transport and testing.", "Tick what is needed. Write NA where there is no charge. Fields without a * can be left empty."],
   ["Press “Save order”.", "The order gets a number that starts with APP- and shows in All orders as Open."],

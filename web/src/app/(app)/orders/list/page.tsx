@@ -12,7 +12,8 @@ import { FilterShell, ParamSelect } from "@/components/FilterBar";
 import { PayExtras } from "@/components/PayBar";
 import { ListFooter, PayTable, day, linker, type Col } from "@/components/PayList";
 import { isoDay } from "@/lib/money";
-import { ordersList, readOrderParams, type OrderRow } from "@/lib/orders";
+import { orderFiles, ordersList, readOrderParams, type OrderRow } from "@/lib/orders";
+import { AttachButton } from "../Attach";
 import { PAGE_SIZE } from "@/lib/payments";
 import { todayIST } from "@/lib/filters";
 
@@ -28,7 +29,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const p = readOrderParams(sp);
   const [d, me] = await Promise.all([ordersList(p), currentStaff()]);
   const today = todayIST();
-  const archive = canDecide(me?.role);
+  const archive = canDecide(me?.role), add = canUploadDocs(me?.role);
+  const files = await orderFiles(d.rows.map((r) => r.order_key));
   const link = linker("/orders/list", sp);
   const cols: Col<OrderRow>[] = [
     { key: "order_no", label: "Order", nowrap: true, cell: (r) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Link href={orderHref(r.order_no, r.order_key)} className="font-semibold text-brand hover:underline">{r.order_no}</Link>{r.app_order_id && <Badge info="Typed into the app, not through the Google order form.">App</Badge>}</span> },
@@ -36,7 +38,20 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "company", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.company ?? "").replace("SAI", "Sai") },
     { key: "client", label: "Customer", cell: (r) => r.client, nowrap: false },
     { key: "salesperson", label: "Salesperson", cell: (r) => r.salesperson },
-    { key: "po_no", label: "PO no.", cell: (r) => r.po_no },
+    { key: "po_no", label: "PO no.", info: "The customer's PO number, with the PO and invoice files of the order. + PO and + Invoice attach a file.", cell: (r) => {
+      const mine = files.filter((f) => f.order_key === r.order_key);
+      const link = "font-medium text-brand hover:underline";
+      return (
+        <span className="block space-y-1">
+          <span className="block">{r.po_no}</span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {r.po_url && /^(https?:\/\/|\/api\/orders\/file\/)/i.test(r.po_url) && <a href={r.po_url} target="_blank" rel="noreferrer" className={link}>PO</a>}
+            {mine.map((f) => <a key={f.id} href={`/api/orders/attachment/${f.id}`} target="_blank" rel="noreferrer" title={f.file_name} className={link}>{f.kind === "po" ? "PO" : "Invoice"}</a>)}
+            {add && <><AttachButton orderKey={r.order_key} orderNo={r.order_no} kind="po" /><AttachButton orderKey={r.order_key} orderNo={r.order_no} kind="invoice" /></>}
+          </span>
+        </span>
+      );
+    } },
     { key: "lines", kind: "number", label: "Lines", right: true, cell: (r) => `${r.done_lines}/${r.lines}` },
     { key: "status", label: "Status", cell: (r) => <Badge tone={r.status === "Complete" ? "ok" : "warning"} info={r.status === "Complete" ? "Every line of this order has been sent." : "At least one line of this order has not been sent yet."}>{r.status === "Complete" ? "Complete" : "Open"}</Badge> },
     { key: "etd", kind: "date", label: "Due", info: "The promised delivery date (ETD). Red means the order is still open and that date has passed.", cell: (r) => { const late = r.status === "Open" && r.etd && isoDay(r.etd) < today; return <span className={late ? "font-semibold text-bad" : ""}>{day(r.etd)}</span>; } },
@@ -51,7 +66,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "All orders" }, { value: "open", label: "Open" }, { value: "late", label: "Open and late" }, { value: "complete", label: "Complete" }]} /></>}>
       <Card title="Orders" aside={canUploadDocs(me?.role) && <Link href="/orders/new" className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-[0.85rem] font-semibold text-white hover:bg-brand-dark"><Plus className="h-4 w-4" /> Add order</Link>}>
         <Selection kind="order" page={archive ? d.rows.map(orderItem) : []} total={d.total} list="orders" noun="orders">
-          <PayTable list="orders" cols={cols} rows={d.rows} pick={archive ? orderItem : undefined} />
+          <PayTable list="orders" cols={cols} rows={d.rows} pick={archive ? orderItem : undefined} wholeWords />
         </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Lines" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} format={(v) => v.toLocaleString("en-IN")} />
       </Card>

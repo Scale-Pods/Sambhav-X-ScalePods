@@ -50,6 +50,7 @@ function Ticks({ label, options, chosen, onChange }: { label: string; options: s
 export function OrderForm({ options, today }: { options: OrderFormOptions; today: string }) {
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
+  const bill = useRef<HTMLInputElement>(null);
   const [v, setV] = useState<Record<string, string>>({ order_date: today });
   const [items, setItems] = useState<Item[]>([blank()]);
   const [documents, setDocuments] = useState<string[]>([]);
@@ -87,7 +88,16 @@ export function OrderForm({ options, today }: { options: OrderFormOptions; today
       body.set("data", JSON.stringify({ ...v, documents: documents.join(", "), tests: tests.join(", "), people_needed: people.join(", "), anyway: anyway ? "true" : "", lines: items }));
       const r = (await (await fetch("/api/orders", { method: "POST", body })).json()) as { ok: boolean; error?: string; no?: string };
       if (!r.ok || !r.no) { setError(r.error ?? "The order could not be saved."); return; }
-      offerUndo({ label: `Order ${r.no} saved` });
+      // the invoice is attached after the order exists; if that fails, the order stays and the invoice can be added on its page
+      const inv = bill.current?.files?.[0];
+      let label = `Order ${r.no} saved`;
+      if (inv) {
+        const extra = new FormData();
+        extra.set("file", inv); extra.set("key", r.no); extra.set("kind", "invoice");
+        const a = await fetch("/api/orders/attach", { method: "POST", body: extra }).then((x) => x.json() as Promise<{ ok: boolean }>).catch(() => ({ ok: false }));
+        if (!a.ok) label = `Order ${r.no} saved, but the invoice was not attached. Add it on this page.`;
+      }
+      offerUndo({ label });
       router.push(`/orders/${r.no}`);
       router.refresh();
     } catch {
@@ -111,6 +121,7 @@ export function OrderForm({ options, today }: { options: OrderFormOptions; today
           {text("order_date", "Order date", { type: "date", required: true })}
           {text("etd", "Estimated delivery", { type: "date" })}
           <label className={lab}>Upload PO (up to 4 MB)<input ref={file} type="file" className={box + " py-1"} accept=".docx,.xlsx,.pdf,image/jpeg,image/png,image/webp" /></label>
+          <label className={lab}>Upload invoice, if made (up to 4 MB)<input ref={bill} type="file" className={box + " py-1"} accept=".docx,.xlsx,.pdf,image/jpeg,image/png,image/webp" /></label>
         </div>
       </Part>
 

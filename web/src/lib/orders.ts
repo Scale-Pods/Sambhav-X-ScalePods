@@ -93,6 +93,16 @@ export async function orderFormOptions(): Promise<OrderFormOptions> {
   };
 }
 
+export type OrderFile = { id: string; order_key: string; kind: "po" | "invoice"; file_name: string; by: string | null; at: string };
+
+/** The POs and invoices attached to these orders, oldest first. */
+export async function orderFiles(keys: string[]): Promise<OrderFile[]> {
+  if (!keys.length) return [];
+  return q<OrderFile>(
+    `select f.id, f.order_key, f.kind, f.file_name, s.full_name as by, to_char(f.created_at at time zone 'Asia/Kolkata', 'DD Mon YY') as at
+       from public.order_files f left join public.staff s on s.id = f.created_by where f.order_key = any($1) order by f.created_at`, [keys]);
+}
+
 export async function orderOverview(p: OrderParams) {
   const today = todayIST();
   const mk = (period = true) => orderWhere({ ...p, q: "" }, period);
