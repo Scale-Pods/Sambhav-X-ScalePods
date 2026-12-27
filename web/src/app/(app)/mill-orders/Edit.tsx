@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Check, Plus } from "lucide-react";
+import { offerUndo } from "@/lib/undo";
 import { addLine, setReceived, setSoNo } from "./actions";
 
 const box = "rounded-md border border-line bg-field px-2 py-1 text-[0.88rem] text-ink";
@@ -39,13 +40,17 @@ export function ReceivedInput({ lineId, kg, label }: { lineId: string; kg: strin
 }
 
 /** One press: everything ordered for this size has come. */
-export function MarkReceived({ lineId, ordered }: { lineId: string; ordered: number }) {
+export function MarkReceived({ lineId, ordered, before, size }: { lineId: string; ordered: number; before: number | null; size: string }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   return (
     <>
       <button type="button" disabled={pending} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-line px-2 py-1 text-[0.8rem] font-medium text-ink hover:bg-surface disabled:opacity-60"
-        onClick={() => start(async () => { const r = await setReceived(lineId, ordered); setError(r.ok ? "" : r.error); })}>
+        onClick={() => start(async () => {
+          const r = await setReceived(lineId, ordered);
+          setError(r.ok ? "" : r.error);
+          if (r.ok) offerUndo({ label: `${size} marked received`, undo: () => setReceived(lineId, before) });
+        })}>
         <Check className="h-3.5 w-3.5" /> {pending ? "Saving…" : "Mark received"}
       </button>
       {error && <span role="status" className="block text-[0.76rem] text-bad">{error}</span>}

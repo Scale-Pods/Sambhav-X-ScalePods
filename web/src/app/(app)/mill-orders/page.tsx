@@ -147,7 +147,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                             {(edit || remove) && (
                               <td className={td + " whitespace-nowrap text-right"}>
                                 <span className="inline-flex items-center justify-end gap-2">
-                                  {edit && p > 0 && <MarkReceived lineId={l.id} ordered={Number(l.ordered_kg ?? 0)} />}
+                                  {edit && p > 0 && <MarkReceived lineId={l.id} ordered={Number(l.ordered_kg ?? 0)} before={l.received_kg == null ? null : Number(l.received_kg)} size={size} />}
                                   {remove && <RemoveButton kind="mill_line" id={l.id} icon label={`Remove ${size}`} question={`Remove ${size} from PO ${h.po_no}?${ls.length === 1 ? " It is the only size, so the order goes too." : ""}`} />}
                                 </span>
                               </td>

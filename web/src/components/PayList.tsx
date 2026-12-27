@@ -70,9 +70,9 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
   );
 }
 
-/** "Open" link to the invoice file in Drive, when there is one. */
+/** "Open" link to the invoice file: in Drive for the sheet's rows, or the file attached to an entry made here. */
 export function FileLink({ url }: { url: string | null | undefined }) {
-  if (!url || !/^https?:\/\//i.test(url)) return null;
+  if (!url || !/^(https?:\/\/|\/api\/payments\/file\/)/i.test(url)) return null;
   return <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-brand hover:underline"><FileText className="h-3.5 w-3.5" /> Open</a>;
 }
 

@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { remove, type Removable } from "@/lib/removeActions";
+import { remove, undoRemove, type Removable } from "@/lib/removeActions";
+import { offerUndo } from "@/lib/undo";
 
-/** "Remove", with a question first. `icon` shows only a bin, for tight table rows; `goTo` leaves the page when what it showed is gone. */
-export function RemoveButton({ kind, id, question, label = "Remove", icon = false, goTo }: { kind: Removable; id: string; question: string; label?: string; icon?: boolean; goTo?: string }) {
+/** "Remove", with a question first and ten seconds to undo after. `icon` shows only a bin, for tight table rows; `goTo` leaves the page when what it showed is gone. */
+export function RemoveButton({ kind, id, question, label = "Remove", icon = false, goTo, done = "Removed" }: { kind: Removable; id: string; question: string; label?: string; icon?: boolean; goTo?: string; done?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -20,6 +21,8 @@ export function RemoveButton({ kind, id, question, label = "Remove", icon = fals
             const r = await remove(kind, id);
             if (!r.ok) return setError(r.error ?? "Not removed");
             setError("");
+            const batch = r.batch!;
+            offerUndo({ label: done, undo: () => undoRemove(batch) });
             if (goTo) router.push(goTo);
             router.refresh();
           });

@@ -14,6 +14,7 @@ import { MillMailBell } from "./MillMailNav";
 import { MobileMenu } from "./MobileMenu";
 import { UserChip } from "./UserChip";
 import { ViewToggle } from "./ViewToggle";
+import { UndoToasts } from "./UndoToasts";
 
 const icon = "h-[1.15rem] w-[1.15rem] shrink-0";
 const group = "px-3 pb-1.5 font-display text-[0.68rem] font-bold uppercase tracking-[0.14em] text-steel-muted group-data-[rail=true]/side:hidden";
@@ -114,6 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className="mx-auto w-full max-w-[110rem] flex-1 px-3 py-5 sm:px-8 sm:py-8 2xl:px-12">{children}</main>
         <PhoneTables />
       </div>
+      <Suspense fallback={null}><UndoToasts /></Suspense>
     </div>
   );
 }

@@ -8,6 +8,10 @@ import { FileLink, ListFooter, PayTable, day, linker, type Col } from "@/compone
 import { PAGE_SIZE, brokerageList, gpayList, pettyList, readPayParams, type BrokerageRow, type GpayRow, type PettyRow } from "@/lib/payments";
 import { amount, rupeesShort, rupees2 } from "@/lib/money";
 
+import { PayAdd } from "@/components/pay/PayAdd";
+import { RowRemove } from "@/components/pay/RowRemove";
+import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
+
 type SP = Promise<Record<string, string | undefined>>;
 const VIEWS = [["gpay", "GPay payments"], ["cash", "Small cash expenses"], ["brokerage", "Brokerage"]] as const;
 
@@ -21,6 +25,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const p = readPayParams(sp);
   const view = VIEWS.find((v) => v[0] === sp.view)?.[0] ?? "gpay";
   const link = linker("/payments/other", sp);
+  const me = await currentStaff();
+  const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
   const chip = (on: boolean) => "rounded-md px-3 py-1.5 text-sm font-medium ring-1 ring-inset " + (on ? "bg-ink text-surface ring-ink" : "bg-field text-muted ring-line hover:text-ink");
   let table;
   if (view === "gpay") {
@@ -29,6 +35,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
       { key: "entered_at", kind: "date", label: "Date", cell: (r) => day(r.entered_at) }, { key: "description", label: "What for", cell: (r) => <span className="font-semibold">{r.description}</span>, nowrap: false },
       { key: "for_whom", label: "For whom", cell: (r) => r.for_whom }, { key: "amount", kind: "number", label: "Amount", right: true, cell: (r) => <span className="font-medium">{rupees2(r.amount)}</span> },
       { key: "paid_by", label: "Paid by", cell: (r) => r.paid_by }, { label: "Screenshot", cell: (r) => <FileLink url={r.file_url} /> },
+      ...(remove ? [{ label: "Actions", cell: (r: GpayRow) => <RowRemove kind="gpay" row={r} what={`GPay ${r.description ?? ""} ${r.amount ?? ""}`} /> }] : []),
     ];
     table = <><PayTable list="pay-gpay" cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Paid" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-gpay")} format={rupeesShort} /></>;
   } else if (view === "cash") {
@@ -36,6 +43,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     const cols: Col<PettyRow>[] = [
       { key: "entered_at", kind: "date", label: "Date", cell: (r) => day(r.entered_at) }, { key: "who", label: "Spent by", cell: (r) => r.who }, { key: "what", label: "On what", cell: (r) => <span className="font-semibold">{r.what}</span>, nowrap: false },
       { key: "amount", kind: "number", label: "Amount", right: true, cell: (r) => <span className="font-medium">{rupees2(r.amount)}</span> }, { label: "Bill", cell: (r) => <FileLink url={r.file_url} /> },
+      ...(remove ? [{ label: "Actions", cell: (r: PettyRow) => <RowRemove kind="petty" row={r} what={`${r.what ?? ""} by ${r.who ?? ""}`} /> }] : []),
     ];
     table = <><PayTable list="pay-cash" cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Spent" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-cash")} format={rupeesShort} /></>;
   } else {
@@ -45,6 +53,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
       { key: "party", label: "Party", cell: (r) => <span className="font-semibold">{r.party}</span>, nowrap: false }, { key: "broker", label: "Broker", cell: (r) => r.broker },
       { key: "weight", kind: "number", label: "Weight", right: true, cell: (r) => (r.weight ? amount(r.weight) : "") }, { key: "rate", kind: "number", label: "Rate", right: true, cell: (r) => (r.rate ? amount(r.rate) : "") },
       { key: "basic_amount", kind: "number", label: "Basic", right: true, cell: (r) => <span className="font-medium">{rupees2(r.basic_amount)}</span> },
+      { label: "Paper", cell: (r) => <FileLink url={r.file_url} /> },
+      ...(remove ? [{ label: "Actions", cell: (r: BrokerageRow) => <RowRemove kind="brokerage" row={r} what={`brokerage ${r.party ?? ""} ${r.broker ?? ""}`} /> }] : []),
     ];
     table = <><PayTable list="pay-brokerage" cols={cols} rows={d.rows} /><ListFooter total={d.total} sum={d.sum} sumLabel="Total" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-brokerage")} format={rupeesShort} /></>;
   }
@@ -53,6 +63,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
       <div className="mb-4 flex flex-wrap gap-2">
         {VIEWS.map(([k, l]) => <Link key={k} href={link({ view: k, page: undefined })} className={chip(view === k)}>{l}</Link>)}
       </div>
+      {edit && <PayAdd key={view} kind={view === "cash" ? "petty" : view} />}
       <Card title={VIEWS.find((v) => v[0] === view)![1]}>{table}</Card>
     </FilterShell>
   );

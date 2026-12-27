@@ -7,6 +7,12 @@ import { FileLink, ListFooter, PayTable, day, linker, type Col } from "@/compone
 import { PAGE_SIZE, payablesList, readPayParams, type PayableRow } from "@/lib/payments";
 import { rupeesShort, rupees2 } from "@/lib/money";
 
+import { PayAdd } from "@/components/pay/PayAdd";
+import { RowRemove } from "@/components/pay/RowRemove";
+import { MarkPaid } from "@/components/pay/MarkPaid";
+import { Marked } from "@/components/pay/Marked";
+import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
+
 type SP = Promise<Record<string, string | undefined>>;
 
 export default function PayablesPage({ searchParams }: { searchParams: SP }) {
@@ -18,9 +24,11 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const p = readPayParams(sp);
   const d = await payablesList(p);
+  const me = await currentStaff();
+  const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
   const link = linker("/payments/payables", sp);
   const cols: Col<PayableRow>[] = [
-    { key: "vendor", label: "Supplier", cell: (r) => <span className="font-semibold">{r.vendor}</span>, nowrap: false },
+    { key: "vendor", label: "Supplier", cell: (r) => <span className="font-semibold">{r.vendor}{r.app_id && <span className="ml-1.5"><Badge tone="info">added here</Badge></span>}</span>, nowrap: false },
     { key: "entity", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
     { key: "invoice_no", label: "Invoice", info: "The invoice number as typed in the payment sheet.", cell: (r) => r.invoice_no },
     { key: "invoice_date", kind: "date", label: "Date", cell: (r) => day(r.invoice_date) },
@@ -35,16 +43,24 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "checked", label: "Checked", cell: (r) => (r.checked ? <Badge tone="ok">Checked</Badge> : null) },
     { label: "Bill", info: "A link to the bill file (scan or PDF).", cell: (r) => <FileLink url={r.file_url} /> },
     { key: "remark", label: "Note", info: "The remark written against the bill in the payment sheet.", cell: (r) => r.remark, nowrap: false },
+    ...(edit || remove ? [{ label: "Actions", cell: (r: PayableRow) => (
+      <span className="inline-flex items-center justify-end gap-1.5">
+        {edit && Number(r.pending) > 0 && <MarkPaid key={`${r.due_key}|${r.pending}`} side="out" dueKey={r.due_key} pending={Number(r.pending)} label="Mark paid" who={r.vendor ?? "the supplier"} />}
+        {remove && <RowRemove kind="payable" row={r} what={`${r.invoice_no ?? ""} ${r.vendor ?? ""}`} />}
+      </span>
+    ) }] : []),
   ];
   return (
     <>
       <PayBar entity={p.entity ?? "all"} q={p.q} placeholder="Supplier, invoice, broker">
         <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "Everything" }, { value: "open", label: "Still to pay" }, { value: "overdue", label: "Past the due date" }]} />
       </PayBar>
+      {edit && <PayAdd kind="purchase" />}
       <Card title="Creditors: who we owe">
         <PayTable list="pay-payables" cols={cols} rows={d.rows} />
         <ListFooter total={d.total} sum={d.sum} sumLabel="To pay" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-payables")} format={rupeesShort} />
       </Card>
+      <Marked side="out" title="Payments to suppliers marked here" />
     </>
   );
 }

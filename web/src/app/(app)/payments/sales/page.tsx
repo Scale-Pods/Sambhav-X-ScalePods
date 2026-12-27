@@ -3,9 +3,13 @@ import { connection } from "next/server";
 import { Badge, Card, Skeleton } from "@/components/ui";
 import { FilterShell } from "@/components/FilterBar";
 import { PayExtras } from "@/components/PayBar";
-import { ListFooter, PayTable, day, linker, type Col } from "@/components/PayList";
+import { FileLink, ListFooter, PayTable, day, linker, type Col } from "@/components/PayList";
 import { PAGE_SIZE, readPayParams, salesList, type SalesRow } from "@/lib/payments";
 import { rupeesShort, rupees2 } from "@/lib/money";
+
+import { PayAdd } from "@/components/pay/PayAdd";
+import { RowRemove } from "@/components/pay/RowRemove";
+import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -18,10 +22,12 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const p = readPayParams(sp);
   const d = await salesList(p);
+  const me = await currentStaff();
+  const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
   const link = linker("/payments/sales", sp);
   const cols: Col<SalesRow>[] = [
     { key: "invoice_date", kind: "date", label: "Date", cell: (r) => day(r.invoice_date) },
-    { key: "invoice_no", label: "Invoice", cell: (r) => <span className="font-semibold">{r.invoice_no}{r.fy_mismatch && <span title="The date does not match the year in the invoice number" className="ml-1.5"><Badge tone="warning">check year</Badge></span>}</span> },
+    { key: "invoice_no", label: "Invoice", cell: (r) => <span className="font-semibold">{r.invoice_no}{r.fy_mismatch && <span title="The date does not match the year in the invoice number" className="ml-1.5"><Badge tone="warning">check year</Badge></span>}{r.app_id && <span className="ml-1.5"><Badge tone="info">added here</Badge></span>}</span> },
     { key: "entity", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
     { key: "client", label: "Customer", cell: (r) => r.client, nowrap: false },
     { key: "salesperson", label: "Salesperson", cell: (r) => r.salesperson },
@@ -31,9 +37,12 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "due_date", kind: "date", label: "Due", info: "The payment date: the invoice date plus the credit days.", cell: (r) => day(r.due_date) },
     { key: "transporter", label: "Transporter", cell: (r) => r.transporter },
     { key: "made_by", label: "Made by", cell: (r) => r.made_by },
+    { label: "Bill", cell: (r) => <FileLink url={r.file_url} /> },
+    ...(remove ? [{ label: "Actions", cell: (r: SalesRow) => <RowRemove kind="sales" row={r} what={`invoice ${r.invoice_no ?? ""} ${r.client ?? ""}`} /> }] : []),
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]} extra={<PayExtras entity={p.entity ?? "all"} q={p.q} placeholder="Invoice, customer, PO, salesperson" />}>
+      {edit && <PayAdd kind="sales" />}
       <Card title="Sales invoices">
         <PayTable list="pay-sales" cols={cols} rows={d.rows} />
         <ListFooter total={d.total} sum={d.sum} sumLabel="Invoiced" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-sales")} format={rupeesShort} />

@@ -4,7 +4,8 @@ import { parseFilter, todayIST, type Filter } from "./filters";
 import { readColState, type ColState, type ColValue } from "./colstate";
 import { applyColFilters, columnValues, sortOrder } from "./colfilter";
 
-// Invoices and payments, read from the typed views over the synced Google Sheets (see migration 19).
+// Invoices and payments: the typed views over the synced Google Sheets (see migration 19) together with what is entered in the app
+// (migration 20261229100000, which also takes off removed rows and takes marked payments off what is owed).
 // Sales invoices count each invoice number once: the forms were sometimes submitted twice (entry_no > 1 is the repeat).
 
 export type Entity = "SPF" | "SAI" | null;
@@ -62,25 +63,25 @@ export async function list<T>(view: string, w: W, order: string, pp: ListParams,
   return { rows, total, sum: Number(stats.s ?? 0), page, pages };
 }
 
-export type SalesRow = { entity: string; row_no: number; invoice_no: string | null; invoice_date: string | null; client: string | null; salesperson: string | null; po_no: string | null; credit_days: string | null; amount: string | null; due_date: string | null; made_by: string | null; checked_by: string | null; transporter: string | null; entries: string; fy_mismatch: boolean | null };
+export type SalesRow = { entity: string; row_no: number; invoice_no: string | null; invoice_date: string | null; client: string | null; salesperson: string | null; po_no: string | null; credit_days: string | null; amount: string | null; due_date: string | null; made_by: string | null; checked_by: string | null; transporter: string | null; entries: string; fy_mismatch: boolean | null; app_id: string | null; ref: string; doc_key: string; file_url: string | null };
 export function salesList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.and("entry_no = 1"); w.range("invoice_date", p.f); w.search(p.q, ["invoice_no", "client", "po_no", "salesperson", "transporter"]);
   return list<SalesRow>("v_sales_invoices", w, "invoice_date desc nulls last, row_no desc", p, "amount");
 }
 
-export type PurchaseRow = { entity: string; row_no: number; invoice_no: string | null; invoice_date: string | null; vendor: string | null; credit_days: string | null; amount: string | null; due_date: string | null; checked_by: string | null; broker: string | null; purchased_by: string | null; purchased_for: string | null; file_url: string | null; weight: string | null; rate: string | null; unit: string | null; tds: string | null; entries: string };
+export type PurchaseRow = { entity: string; row_no: number; invoice_no: string | null; invoice_date: string | null; vendor: string | null; credit_days: string | null; amount: string | null; due_date: string | null; checked_by: string | null; broker: string | null; purchased_by: string | null; purchased_for: string | null; file_url: string | null; weight: string | null; rate: string | null; unit: string | null; tds: string | null; entries: string; app_id: string | null; ref: string; doc_key: string };
 export function purchasesList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.and("entry_no = 1"); w.range("invoice_date", p.f); w.search(p.q, ["invoice_no", "vendor", "broker", "purchased_for", "purchased_by"]);
   return list<PurchaseRow>("v_purchase_invoices", w, "invoice_date desc nulls last, row_no desc", p, "amount");
 }
 
-export type ExpenseRow = { entity: string; row_no: number; category: string | null; invoice_no: string | null; invoice_date: string | null; vendor: string | null; amount: string | null; tds: string | null; checked_by: string | null; file_url: string | null };
+export type ExpenseRow = { entity: string; row_no: number; category: string | null; invoice_no: string | null; invoice_date: string | null; vendor: string | null; amount: string | null; tds: string | null; checked_by: string | null; file_url: string | null; app_id: string | null; ref: string; doc_key: string; due_key: string; paid: string | null };
 export function expensesList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.range("coalesce(invoice_date, entered_at::date)", p.f); w.search(p.q, ["category", "vendor", "invoice_no"]);
   return list<ExpenseRow>("v_expenses", w, "coalesce(invoice_date, entered_at::date) desc nulls last, row_no desc", p, "amount");
 }
 
-export type ReceivableRow = { entity: string; row_no: number; kind: string | null; salesperson: string | null; po_no: string | null; invoice_no: string | null; invoice_date: string | null; credit_days: string | null; due_date: string | null; party: string | null; amount: string | null; received: string | null; pending: string | null; overdue_days: string | null };
+export type ReceivableRow = { entity: string; row_no: number; kind: string | null; salesperson: string | null; po_no: string | null; invoice_no: string | null; invoice_date: string | null; credit_days: string | null; due_date: string | null; party: string | null; amount: string | null; received: string | null; pending: string | null; overdue_days: string | null; app_id: string | null; ref: string; doc_key: string; due_key: string };
 export function receivablesList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.search(p.q, ["party", "invoice_no", "po_no", "salesperson"]);
   if (p.show === "overdue") w.and("overdue_days > 0 and pending > 0");
@@ -89,7 +90,7 @@ export function receivablesList(p: PayParams) {
   return list<ReceivableRow>("v_receivables", w, "pending desc nulls last", p, "pending");
 }
 
-export type PayableRow = { entity: string; row_no: number; checked: boolean; invoice_no: string | null; invoice_date: string | null; file_url: string | null; buyer: string | null; purchased_for: string | null; credit_days: string | null; due_date: string | null; broker: string | null; vendor: string | null; amount: string | null; advance: string | null; tds: string | null; pending: string | null; remark: string | null; overdue_days: string | null };
+export type PayableRow = { entity: string; row_no: number; checked: boolean; invoice_no: string | null; invoice_date: string | null; file_url: string | null; buyer: string | null; purchased_for: string | null; credit_days: string | null; due_date: string | null; broker: string | null; vendor: string | null; amount: string | null; advance: string | null; tds: string | null; pending: string | null; remark: string | null; overdue_days: string | null; app_id: string | null; ref: string; doc_key: string; due_key: string };
 export function payablesList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.search(p.q, ["vendor", "invoice_no", "broker", "purchased_for"]);
   if (p.show === "overdue") w.and("overdue_days > 0 and pending > 0");
@@ -97,17 +98,17 @@ export function payablesList(p: PayParams) {
   return list<PayableRow>("v_payables", w, "pending desc nulls last", p, "pending");
 }
 
-export type GpayRow = { row_no: number; entered_at: string | null; description: string | null; for_whom: string | null; amount: string | null; paid_by: string | null; file_url: string | null };
+export type GpayRow = { row_no: number; entered_at: string | null; description: string | null; for_whom: string | null; amount: string | null; paid_by: string | null; file_url: string | null; app_id: string | null; ref: string };
 export function gpayList(p: PayParams) {
   const w = new W(); w.range("entered_at::date", p.f); w.search(p.q, ["description", "for_whom", "paid_by"]);
   return list<GpayRow>("v_gpay_payments", w, "entered_at desc nulls last, row_no desc", p, "amount");
 }
-export type PettyRow = { row_no: number; entered_at: string | null; who: string | null; what: string | null; amount: string | null; file_url: string | null };
+export type PettyRow = { row_no: number; entered_at: string | null; who: string | null; what: string | null; amount: string | null; file_url: string | null; app_id: string | null; ref: string };
 export function pettyList(p: PayParams) {
   const w = new W(); w.range("entered_at::date", p.f); w.search(p.q, ["who", "what"]);
   return list<PettyRow>("v_petty_expenses", w, "entered_at desc nulls last, row_no desc", p, "amount");
 }
-export type BrokerageRow = { entity: string; row_no: number; entry_date: string | null; party: string | null; broker: string | null; weight: string | null; rate: string | null; unit: string | null; basic_amount: string | null };
+export type BrokerageRow = { entity: string; row_no: number; entry_date: string | null; party: string | null; broker: string | null; weight: string | null; rate: string | null; unit: string | null; basic_amount: string | null; app_id: string | null; ref: string; file_url: string | null };
 export function brokerageList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.range("entry_date", p.f); w.search(p.q, ["party", "broker"]);
   return list<BrokerageRow>("v_brokerage", w, "entry_date desc nulls last, row_no desc", p, "basic_amount");

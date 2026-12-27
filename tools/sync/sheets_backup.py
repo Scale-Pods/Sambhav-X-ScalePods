@@ -88,6 +88,10 @@ TABS: list[tuple[str, str, str]] = [
     ("Physical count", "plates counted in the yard", "select * from public.count_lines"),
     ("Payment reminders", "reminders sent for unpaid invoices", "select * from public.payment_reminders"),
     ("Needs review", "items the sheets could not settle", "select * from public.exceptions"),
+    ("Added in the app", "invoices, bills and payments entered in the app, not in any sheet",
+     "select kind, entity, doc_no, doc_date, party, amount, credit_days, tds, category, person, salesperson, po_no, broker, purchased_for, note, file_name, created_at from public.pay_entries order by created_at"),
+    ("Marked in the app", "money marked received or paid in the app", "select side, entity, party, invoice_no, amount, paid_on, created_at from public.pay_payments order by created_at"),
+    ("Mill invoices", "the mill's invoices entered in the app", "select po_no, invoice_no, invoice_date, vehicle_no, total_kg, file_name, uploaded_at from public.mill_invoices order by uploaded_at"),
 ]
 README = "README"
 STATE = "_state"

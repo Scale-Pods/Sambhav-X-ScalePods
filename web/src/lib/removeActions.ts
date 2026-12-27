@@ -3,27 +3,33 @@
 import { revalidatePath } from "next/cache";
 import { call, userMessage } from "@/lib/db";
 
-// Every "Remove" button in the app comes through here. Who may remove what is decided by the database functions themselves
-// (migration 20261228100000_delete_options_and_mill_invoices), and each removal is written to the audit log there.
+// Every "Remove" button in the app comes through here, and so does its Undo. Who may remove what is decided by the database
+// (migrations 20261228100000 and 20261229100000), which also keeps what was removed long enough to put it back.
 
 const THINGS = {
-  mill_po: { sql: "select public.remove_mill_po($1)", path: "/mill-orders" },
-  mill_line: { sql: "select public.remove_mill_po_line($1::uuid)", path: "/mill-orders" },
-  mill_invoice: { sql: "select public.remove_mill_invoice($1::uuid)", path: "/mill-orders" },
-  weight: { sql: "select public.remove_vehicle_weight($1::uuid)", path: "/mill-orders" },
-  gst: { sql: "select public.remove_gst_return($1::uuid)", path: "/gst" },
-  market_note: { sql: "select public.remove_market_note($1::uuid)", path: "/market" },
-  document: { sql: "select public.remove_document($1::uuid)", path: "/documents" },
+  mill_po: "/mill-orders", mill_line: "/mill-orders", mill_invoice: "/mill-orders", weight: "/mill-orders",
+  gst: "/gst", market_note: "/market", document: "/documents",
+  pay_entry: "/payments", pay_row: "/payments", pay_payment: "/payments",
 } as const;
 
 export type Removable = keyof typeof THINGS;
 
-export async function remove(kind: Removable, id: string): Promise<{ ok: boolean; error?: string }> {
-  const thing = THINGS[kind];
-  if (!thing || typeof id !== "string" || !id || id.length > 80) return { ok: false, error: "Nothing to remove" };
+export async function remove(kind: Removable, id: string): Promise<{ ok: boolean; error?: string; batch?: string }> {
+  if (!(kind in THINGS) || typeof id !== "string" || !id || id.length > 400) return { ok: false, error: "Nothing to remove" };
   try {
-    await call(thing.sql, [id]);
-    revalidatePath(thing.path, "layout");
+    const [row] = await call<{ batch: string }>(`select public.remove_with_undo($1, $2) as batch`, [kind, id]);
+    revalidatePath(THINGS[kind], "layout");
+    return { ok: true, batch: row.batch };
+  } catch (e) {
+    return { ok: false, error: userMessage(e) };
+  }
+}
+
+export async function undoRemove(batch: string): Promise<{ ok: boolean; error?: string }> {
+  if (!/^[0-9a-f-]{36}$/i.test(batch)) return { ok: false, error: "Nothing to undo" };
+  try {
+    await call(`select public.undo_remove($1::uuid)`, [batch]);
+    revalidatePath("/", "layout");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: userMessage(e) };

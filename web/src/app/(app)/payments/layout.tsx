@@ -8,8 +8,8 @@ export default function PaymentsLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <PageHeader
-        title="Invoices and payments" help="Figures come from the Payment Better sheets. Due date = invoice date plus the credit days. Overdue means past that date and still unpaid. The copy refreshes once a day."
-        hint="Sales and purchase invoices, expenses, and who owes what, read from your Payment Better sheets and forms. A read-only copy that refreshes once a day; keep entering new bills in the forms for now."
+        title="Invoices and payments" help="Figures come from the Payment Better sheets and from what is entered here. Due date = invoice date plus the credit days. Overdue means past that date and still unpaid. A payment marked here comes off what is owed; removing a row from a sheet hides it here and leaves the sheet as it is."
+        hint="Sales and purchase invoices, expenses, and who owes what. Upload a bill or add it by hand, and mark money received or paid. What is in your Payment Better sheets is still copied in."
       />
       <Suspense fallback={<Card><Skeleton rows={8} /></Card>}>
         <Gate>{children}</Gate>

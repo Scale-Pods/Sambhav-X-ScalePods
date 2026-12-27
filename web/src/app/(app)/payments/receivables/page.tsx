@@ -8,6 +8,12 @@ import { ListFooter, PayTable, day, linker, type Col } from "@/components/PayLis
 import { PAGE_SIZE, readPayParams, receivablesList, type ReceivableRow } from "@/lib/payments";
 import { rupeesShort, rupees2 } from "@/lib/money";
 
+import { PayAdd } from "@/components/pay/PayAdd";
+import { RowRemove } from "@/components/pay/RowRemove";
+import { MarkPaid } from "@/components/pay/MarkPaid";
+import { Marked } from "@/components/pay/Marked";
+import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
+
 type SP = Promise<Record<string, string | undefined>>;
 
 export default function ReceivablesPage({ searchParams }: { searchParams: SP }) {
@@ -19,9 +25,11 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const p = readPayParams(sp);
   const d = await receivablesList(p);
+  const me = await currentStaff();
+  const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
   const link = linker("/payments/receivables", sp);
   const cols: Col<ReceivableRow>[] = [
-    { key: "party", label: "Customer", cell: (r) => <><span className="font-semibold">{r.party}</span>{r.party && Number(r.overdue_days) > 0 && Number(r.pending) > 0 && <Link href={`/payments/reminders/prepare?${new URLSearchParams({ party: r.party, entity: r.entity })}`} className="ml-2 text-[0.78rem] font-medium text-brand hover:underline">Remind</Link>}</>, nowrap: false },
+    { key: "party", label: "Customer", cell: (r) => <><span className="font-semibold">{r.party}</span>{r.app_id && <span className="ml-1.5"><Badge tone="info">added here</Badge></span>}{r.party && Number(r.overdue_days) > 0 && Number(r.pending) > 0 && <Link href={`/payments/reminders/prepare?${new URLSearchParams({ party: r.party, entity: r.entity })}`} className="ml-2 text-[0.78rem] font-medium text-brand hover:underline">Remind</Link>}</>, nowrap: false },
     { key: "entity", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
     { key: "invoice_no", label: "Invoice", info: "The invoice number as typed in the payment sheet.", cell: (r) => r.invoice_no },
     { key: "invoice_date", kind: "date", label: "Date", cell: (r) => day(r.invoice_date) },
@@ -33,16 +41,24 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "pending", kind: "number", label: "Owed", right: true, cell: (r) => <span className="font-semibold">{rupees2(r.pending)}</span> },
     { key: "overdue_days", kind: "number", label: "Late", right: true, cell: (r) => (Number(r.overdue_days) > 0 && Number(r.pending) > 0 ? <span className={Number(r.overdue_days) > 90 ? "font-semibold text-bad" : Number(r.overdue_days) > 30 ? "text-warn" : ""}>{r.overdue_days} d</span> : "") },
     { key: "kind", label: "Note", info: "Blocked means the money is stuck and needs follow-up. Any other label is the sheet's own note, shown as written.", cell: (r) => (r.kind ? <Badge tone={r.kind === "Blocked" ? "error" : r.kind === "Market" ? "info" : "warning"}>{r.kind}</Badge> : null) },
+    ...(edit || remove ? [{ label: "Actions", cell: (r: ReceivableRow) => (
+      <span className="inline-flex items-center justify-end gap-1.5">
+        {edit && Number(r.pending) > 0 && <MarkPaid key={`${r.due_key}|${r.pending}`} side="in" dueKey={r.due_key} pending={Number(r.pending)} label="Mark received" who={r.party ?? "the customer"} />}
+        {remove && <RowRemove kind="receivable" row={r} what={`${r.invoice_no ?? ""} ${r.party ?? ""}`} />}
+      </span>
+    ) }] : []),
   ];
   return (
     <>
       <PayBar entity={p.entity ?? "all"} q={p.q} placeholder="Customer, invoice, PO, salesperson">
         <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "Everything" }, { value: "open", label: "Still owed" }, { value: "overdue", label: "Past the due date" }, { value: "blocked", label: "Blocked" }]} />
       </PayBar>
+      {edit && <PayAdd kind="sales" />}
       <Card title="Debtors: who owes us">
         <PayTable list="pay-receivables" cols={cols} rows={d.rows} />
         <ListFooter total={d.total} sum={d.sum} sumLabel="Owed" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} exportHref={link({ page: undefined }, "/api/export/pay-receivables")} format={rupeesShort} />
       </Card>
+      <Marked side="in" title="Money marked received here" />
     </>
   );
 }
