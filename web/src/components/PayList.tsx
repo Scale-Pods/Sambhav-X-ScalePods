@@ -23,9 +23,12 @@ export { day };
  * on smaller screens each row becomes a card. With `list` (the list's name for the server) or `values` (for a short list filtered in memory),
  * every column that has a `key` gets a Google-Sheets-style menu to sort and filter it.
  */
-export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values, wholeWords, pick }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]>; wholeWords?: boolean; pick?: (r: T) => Item }) {
+export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values, wholeWords, pick, late }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]>; wholeWords?: boolean; pick?: (r: T) => Item; late?: boolean }) {
   const menus = Boolean(list || values);
   const wide = cols.length > 9;
+  // `late`: keep the cards until 1280px, for a register that keeps its words whole and so needs more room
+  const onlyCards = late ? "xl:hidden" : wide ? "lg:hidden" : "sm:hidden";
+  const onlyTable = late ? "hidden xl:table" : wide ? "hidden lg:table" : "hidden sm:table";
   const cell = wide ? "px-2.5 py-2 text-[0.86rem]" : td;
   const head = (c: Col<T>) => (menus && c.key ? <ColumnMenu col={c.key} label={c.label} kind={c.kind} list={list} values={values?.[c.key]} right={c.right} /> : c.label);
   const labels = Object.fromEntries(cols.filter((c) => c.key).map((c) => [c.key!, c.label]));
@@ -34,7 +37,7 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
     <div>
       {menus && <ActiveFilters labels={labels} />}
       {menus && Object.keys(labels).length > 0 && (
-        <details className={(wide ? "lg:hidden" : "sm:hidden") + " border-b border-line px-4 py-2 text-[0.85rem]"}>
+        <details className={onlyCards + " border-b border-line px-4 py-2 text-[0.85rem]"}>
           <summary className="cursor-pointer select-none py-1 font-semibold text-brand">Filter and sort</summary>
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 pb-1 text-[0.8rem] font-semibold uppercase tracking-wider text-muted">
             {cols.filter((c) => c.key).map((c) => <span key={c.key}>{head(c)}</span>)}
@@ -42,7 +45,7 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
         </details>
       )}
       {/* cards below the width where a table of this many columns would have to scroll */}
-      <div className={(wide ? "lg:hidden" : "sm:hidden") + " divide-y divide-line"}>
+      <div className={onlyCards + " divide-y divide-line"}>
         {rows.length === 0 && <p className="px-5 py-10 text-center text-muted">{empty}</p>}
         {rows.map((r, i) => (
           <div key={i} className="space-y-1.5 px-4 py-3">
@@ -55,7 +58,7 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
           </div>
         ))}
       </div>
-      <table className={(wide ? "hidden lg:table" : "hidden sm:table") + " w-full" + (wholeWords ? " whole-words" : "")}>
+      <table className={onlyTable + " w-full" + (wholeWords ? " whole-words" : "")}>
         <thead className="border-b border-line bg-surface/60">
           <tr>{cols.map((c) => <Th key={c.label} right={c.right} info={c.info} term={c.label} className={wide ? "px-2.5" : ""}>{head(c)}</Th>)}</tr>
         </thead>

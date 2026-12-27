@@ -35,8 +35,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const cols: Col<OrderRow>[] = [
     { key: "order_no", label: "Order", nowrap: true, cell: (r) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Link href={orderHref(r.order_no, r.order_key)} className="font-semibold text-brand hover:underline">{r.order_no}</Link>{r.app_order_id && <Badge info="Typed into the app, not through the Google order form.">App</Badge>}</span> },
     { key: "order_date", kind: "date", label: "Date", cell: (r) => day(r.order_date) },
-    { key: "company", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.company ?? "").replace("SAI", "Sai") },
-    { key: "client", label: "Customer", cell: (r) => r.client, nowrap: false },
+    { key: "client", label: "Customer", cell: (r) => <>{r.client}<span className="block text-[0.76rem] text-muted">{(r.company ?? "").replace("SAI", "Sai")}</span></>, nowrap: false },
     { key: "salesperson", label: "Salesperson", cell: (r) => r.salesperson },
     { key: "po_no", label: "PO no.", info: "The customer's PO number, with the PO and invoice files of the order. + PO and + Invoice attach a file.", cell: (r) => {
       const mine = files.filter((f) => f.order_key === r.order_key);
@@ -52,8 +51,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         </span>
       );
     } },
-    { key: "lines", kind: "number", label: "Lines", right: true, cell: (r) => `${r.done_lines}/${r.lines}` },
-    { key: "status", label: "Status", cell: (r) => <Badge tone={r.status === "Complete" ? "ok" : "warning"} info={r.status === "Complete" ? "Every line of this order has been sent." : "At least one line of this order has not been sent yet."}>{r.status === "Complete" ? "Complete" : "Open"}</Badge> },
+    { key: "status", label: "Status", nowrap: true, cell: (r) => <><Badge tone={r.status === "Complete" ? "ok" : "warning"} info={r.status === "Complete" ? "Every line of this order has been sent." : "At least one line of this order has not been sent yet."}>{r.status === "Complete" ? "Complete" : "Open"}</Badge><span className="block text-[0.76rem] text-muted">{r.done_lines} of {r.lines} sent</span></> },
     { key: "etd", kind: "date", label: "Due", info: "The promised delivery date (ETD). Red means the order is still open and that date has passed.", cell: (r) => { const late = r.status === "Open" && r.etd && isoDay(r.etd) < today; return <span className={late ? "font-semibold text-bad" : ""}>{day(r.etd)}</span>; } },
     { key: "material", label: "Material", cell: (r) => r.material },
     { key: "grades", label: "Grades", cell: (r) => r.grades, nowrap: false },
@@ -66,7 +64,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "All orders" }, { value: "open", label: "Open" }, { value: "late", label: "Open and late" }, { value: "complete", label: "Complete" }]} /></>}>
       <Card title="Orders" aside={canUploadDocs(me?.role) && <Link href="/orders/new" className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-[0.85rem] font-semibold text-white hover:bg-brand-dark"><Plus className="h-4 w-4" /> Add order</Link>}>
         <Selection kind="order" page={archive ? d.rows.map(orderItem) : []} total={d.total} list="orders" noun="orders">
-          <PayTable list="orders" cols={cols} rows={d.rows} pick={archive ? orderItem : undefined} wholeWords />
+          <PayTable list="orders" cols={cols} rows={d.rows} pick={archive ? orderItem : undefined} wholeWords late />
         </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Lines" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} format={(v) => v.toLocaleString("en-IN")} />
       </Card>
