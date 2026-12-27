@@ -39,6 +39,18 @@ export function ReceivedInput({ lineId, kg, label }: { lineId: string; kg: strin
   );
 }
 
+/** What is still to come, typed directly: received becomes ordered less this. */
+export function PendingInput({ lineId, ordered, pending, label }: { lineId: string; ordered: number; pending: number; label: string }) {
+  return (
+    <Typed initial={String(pending)} label={label} width="w-28" numeric save={async (v) => {
+      const n = v === "" ? null : Number(v.replace(/,/g, ""));
+      if (n === null || !Number.isFinite(n)) return { ok: false, error: "Type a number" };
+      if (n > ordered) return { ok: false, error: "More than was ordered" };
+      return setReceived(lineId, Math.round((ordered - n) * 100) / 100);
+    }} />
+  );
+}
+
 /** One press: everything ordered for this size has come. */
 export function MarkReceived({ lineId, ordered, before, size }: { lineId: string; ordered: number; before: number | null; size: string }) {
   const [pending, start] = useTransition();

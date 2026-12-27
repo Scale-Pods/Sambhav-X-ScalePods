@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
-const TABS: [string, string][] = [["/orders", "Overview"], ["/orders/list", "All orders"], ["/orders/vehicles", "Vehicle register"]];
+const TABS: [string, string][] = [["/orders", "Overview"], ["/orders/list", "All orders"], ["/orders/fms", "Dispatch FMS"], ["/orders/vehicles", "Vehicle register"]];
 const KEEP = ["entity", "p", "from", "to"];
 
 /** The sections of Orders and dispatch. The company and period choice follows you from tab to tab. */

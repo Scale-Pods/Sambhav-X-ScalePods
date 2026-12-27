@@ -8,7 +8,7 @@ import { date, kg } from "@/lib/format";
 import { isoDay } from "@/lib/money";
 import { Badge, Card, PageHeader, Skeleton, Stat, td, th, Th } from "@/components/ui";
 import { UploadPo } from "./UploadPo";
-import { AddSize, MarkReceived, ReceivedInput, SoInput } from "./Edit";
+import { AddSize, MarkReceived, PendingInput, ReceivedInput, SoInput } from "./Edit";
 import { FilterShell } from "@/components/FilterBar";
 import { SectionTabs } from "@/components/SectionTabs";
 import { inDates, parseFilter, rangeLabel } from "@/lib/filters";
@@ -18,7 +18,7 @@ type Line = {
   id: string; po_no: string; so_no: string | null; grade_raw: string | null; po_date_text: string | null; so_date_text: string | null; size_mm: string; ordered_kg: string | null; received_kg: string | null; pending_kg: string | null;
   upload_id: string | null; width_mm: string | null; length_mm: string | null; rate_per_t: string | null; entity_code: string | null; mill_name: string | null; po_date: string | null; file_name: string | null;
 };
-type Invoice = { id: string; po_no: string; invoice_no: string; invoice_date: string | null; vehicle_no: string | null; total_kg: string; file_name: string | null };
+type Invoice = { id: string; po_no: string; invoice_no: string; invoice_date: string | null; vehicle_no: string | null; total_kg: string; file_name: string | null; source: string };
 type Weight = { id: string; weigh_date: string | null; vehicle_no: string | null; weight_kg: string | null; photo_url: string | null };
 
 const COMPANY: Record<string, string> = { SPF: "Sambhav Pipes & Fittings", SAI: "Sai Steel & Engineering" };
@@ -49,7 +49,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                from public.mill_po_lines l left join public.mill_po_uploads u on u.id = l.upload_id
               order by (l.upload_id is null), u.uploaded_at desc, l.source_row`),
     q<Weight>(`select id, weigh_date, vehicle_no, weight_kg, photo_url from public.vehicle_weight_log order by weigh_date, source_row`),
-    q<Invoice>(`select id, po_no, invoice_no, invoice_date::text as invoice_date, vehicle_no, total_kg, file_name from public.mill_invoices order by invoice_date nulls last, uploaded_at`),
+    q<Invoice>(`select id, po_no, invoice_no, invoice_date::text as invoice_date, vehicle_no, total_kg, file_name, source from public.mill_invoices order by invoice_date nulls last, uploaded_at`),
   ]);
   const edit = canUploadDocs(me?.role), remove = canDecide(me?.role), download = canExport(me?.role);
   const dated = Boolean(f.from || f.to);
@@ -96,7 +96,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
 
       <Card title="Mill purchase orders">
         <p className="border-b border-line px-5 py-3 text-[0.88rem] text-muted">
-          As material arrives, upload the mill&apos;s invoice, type the received kilograms against a size, or press Mark received. Orders from the WB1 sheet show day and month only, with no company or mill.
+          When the mill&apos;s dispatch mail arrives, matching sizes are marked received by themselves. You can also upload the mill&apos;s invoice, type the received or pending kilograms, or press Mark received. Orders from the WB1 sheet show day and month only, with no company or mill.
         </p>
         {pos.size === 0 && <p className="px-5 py-8 text-[0.95rem] text-muted">No purchase order is dated in this period.</p>}
         <div className="divide-y divide-line">
@@ -142,7 +142,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
                             <td className={td + " num text-right"}>
                               {edit ? <ReceivedInput key={l.received_kg ?? ""} lineId={l.id} kg={l.received_kg == null ? "" : String(Number(l.received_kg))} label={`Received kg for ${size}`} /> : l.received_kg == null ? "-" : kg(l.received_kg)}
                             </td>
-                            <td className={td + " num text-right font-medium"}>{kg(Math.abs(p))}</td>
+                            <td className={td + " num text-right font-medium"}>
+                              {edit ? <PendingInput key={l.pending_kg ?? ""} lineId={l.id} ordered={Number(l.ordered_kg ?? 0)} pending={p} label={`Pending kg for ${size}`} /> : kg(Math.abs(p))}
+                            </td>
                             <td className={td}>{p < 0 ? <Badge tone="warning" info="More has been received than was ordered.">Over by</Badge> : p > 0 ? <Badge tone="info" info="Ordered, not fully received yet.">To arrive</Badge> : <Badge tone="ok" info="Everything ordered for this size has been received.">Complete</Badge>}</td>
                             {(edit || remove) && (
                               <td className={td + " whitespace-nowrap text-right"}>
@@ -161,6 +163,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                   {invoices.filter((i) => i.po_no === h.po_no).map((i) => (
                     <div key={i.id} className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-surface px-3 py-2 text-[0.86rem]">
                       <span className="font-semibold">Invoice {i.invoice_no}</span>
+                      {i.source === "mail" && <Badge tone="info" info="Marked received by itself when the mill's dispatch mail arrived.">from mill mail</Badge>}
                       <span className="text-muted">{[i.invoice_date ? date(i.invoice_date) : null, i.vehicle_no, `${kg(i.total_kg)} kg`].filter(Boolean).join(" · ")}</span>
                       <span className="ml-auto flex items-center gap-3">
                         {i.file_name && (download ? <a className="font-medium text-brand hover:underline" href={`/api/mill-orders/invoice/file/${i.id}`}>{i.file_name}</a> : <span className="text-muted">{i.file_name}</span>)}
