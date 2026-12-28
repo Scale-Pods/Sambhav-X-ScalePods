@@ -3,10 +3,11 @@
 import { has } from "@/lib/access";
 import { canSeeBusiness, canUploadDocs, currentStaff } from "@/lib/auth";
 import { findCustomer, type Entity, type Guess, type MailClue, type Owing } from "@/lib/mail/remind";
-import type { RemRow } from "@/lib/reminderMail";
+import { ourAccount } from "@/lib/bank/data";
+import type { PayTo, RemRow } from "@/lib/reminderMail";
 import { contactOf, historyOf, reminderRows, type Contact, type Sent } from "@/lib/reminders";
 
-export type Statement = { party: string; entity: Entity; asOf: string; overdue: RemRow[]; soon: RemRow[]; history: Sent[]; contact: Contact };
+export type Statement = { party: string; entity: Entity; asOf: string; overdue: RemRow[]; soon: RemRow[]; history: Sent[]; contact: Contact; payTo: PayTo | null };
 export type Found = { ok: true; guesses: Guess[]; owing: Owing[]; first: Statement | null } | { ok: false; error: string };
 
 /** The amounts a customer owes are shown here, so it takes the Invoices & payments section as well as Mail. */
@@ -15,8 +16,8 @@ async function allowed() {
   return Boolean(me && canSeeBusiness(me.role) && canUploadDocs(me.role) && has(me, "mail") && has(me, "money"));
 }
 async function statement(party: string, entity: Entity): Promise<Statement> {
-  const [r, history, contact] = await Promise.all([reminderRows(party, entity), historyOf(party), contactOf(party)]);
-  return { party, entity, ...r, history, contact };
+  const [r, history, contact, payTo] = await Promise.all([reminderRows(party, entity), historyOf(party), contactOf(party), ourAccount(entity)]);
+  return { party, entity, ...r, history, contact, payTo };
 }
 const strings = (v: unknown, n: number, len: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, n).map((x) => x.slice(0, len)) : []);
 

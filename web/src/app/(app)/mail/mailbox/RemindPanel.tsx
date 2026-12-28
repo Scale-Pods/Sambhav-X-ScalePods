@@ -49,7 +49,7 @@ export function RemindPanel({ clue, reply, onClose }: { clue: MailClue; reply: (
 
   function write() {
     if (!st) return;
-    const mail = buildReminder({ entity: st.entity, party: st.party, asOf: st.asOf, tone, overdue: st.overdue, soon: st.soon });
+    const mail = buildReminder({ entity: st.entity, party: st.party, asOf: st.asOf, tone, overdue: st.overdue, soon: st.soon, payTo: st.payTo });
     const base = reply();
     // a conversation among our own people only (a forwarded mail): the customer's remembered address goes in
     if (inside && st.contact.to) { base.to = st.contact.to; base.cc = st.contact.cc; }
@@ -95,6 +95,7 @@ export function RemindPanel({ clue, reply, onClose }: { clue: MailClue; reply: (
               <ul className="max-h-44 divide-y divide-line overflow-y-auto rounded-md border border-line bg-card">
                 {st.overdue.map((r, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-3 py-1.5 text-[0.82rem]"><span className="w-24 font-medium">{r.invoice || "No number"}</span><span className="text-muted">due {dmy(r.dueDate)}</span><span className="text-bad">{plural(r.days, "day")} late</span><span className="ml-auto font-medium tabular-nums">{rs(r.balance)}</span></li>)}
               </ul>
+              <p className="text-[0.8rem] text-muted">{st.payTo ? `Our ${CO[st.entity]} bank details (${st.payTo.bank}, ending ${st.payTo.account.slice(-4)}) will be in it.` : <>Our {CO[st.entity]} bank details are not entered yet, so the mail has none. <a href="/payments/bank" className="font-medium text-brand hover:underline">Enter them</a></>}</p>
               {st.history.length > 0 && <p className="text-[0.8rem] text-muted">Last reminded on {day(st.history[0].at)}{st.history[0].by ? ` by ${st.history[0].by}` : ""}.</p>}
               {inside && <p className="flex items-center gap-1.5 text-[0.82rem] font-medium text-warn"><TriangleAlert className="h-4 w-4 shrink-0" />{st.contact.to ? `The last mail here is only between our own people, so it will be addressed to ${st.contact.to}.` : "The last mail here is only between our own people: put the customer's address in “To” before sending."}</p>}
               <div className="flex flex-wrap items-center gap-3">

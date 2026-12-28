@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, Copy, ExternalLink, Loader2, Mail, Send } from "lucide-react";
-import { buildReminder, type RemRow, type Tone } from "@/lib/reminderMail";
+import { buildReminder, type PayTo, type RemRow, type Tone } from "@/lib/reminderMail";
 import { openCompose } from "@/lib/mail/compose";
 import type { Contact, Sent } from "@/lib/reminders";
 import { ComposeHost } from "../../mail/mailbox/Composer";
@@ -13,9 +13,9 @@ const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 
 /** Prepare one customer's payment reminder: the statement e-mail is built from the Debtors list, the person checks it, picks who it goes to, and opens it in the mail window to send. */
-export function ReminderEditor({ party, entity, asOf, overdue, soon, hints, box, writable, canSend, saved, history }: {
+export function ReminderEditor({ party, entity, asOf, overdue, soon, hints, box, writable, canSend, saved, history, payTo }: {
   party: string; entity: "SPF" | "SAI"; asOf: string; overdue: RemRow[]; soon: RemRow[]; hints: { name: string; email: string }[];
-  box: { id: string; address: string } | null; writable: boolean; canSend: boolean; saved: Contact; history: Sent[];
+  box: { id: string; address: string } | null; writable: boolean; canSend: boolean; saved: Contact; history: Sent[]; payTo: PayTo | null;
 }) {
   const oldest = overdue.reduce((a, r) => Math.max(a, r.days), 0);
   const [tone, setTone] = useState<Tone>(oldest > 30 || history.length > 0 ? "firm" : "statement");
@@ -24,7 +24,7 @@ export function ReminderEditor({ party, entity, asOf, overdue, soon, hints, box,
   const [subject, setSubject] = useState(saved.replySubject ? `PAYMENT REMINDER, ${party}. ${saved.replySubject}` : `PAYMENT REMINDER, ${party}`);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const mail = useMemo(() => buildReminder({ entity, party, asOf, tone, overdue, soon }), [entity, party, asOf, tone, overdue, soon]);
+  const mail = useMemo(() => buildReminder({ entity, party, asOf, tone, overdue, soon, payTo }), [entity, party, asOf, tone, overdue, soon, payTo]);
 
   const flash = (what: string) => { setDone(what); window.setTimeout(() => setDone(null), 1800); };
   async function copyBody() {
@@ -94,6 +94,7 @@ export function ReminderEditor({ party, entity, asOf, overdue, soon, hints, box,
               <option value="firm">Firm: payment overdue, please pay immediately</option>
             </select>
           </label>
+          <p className="text-[0.8rem] text-muted">{payTo ? `Our bank details (${payTo.bank}, ending ${payTo.account.slice(-4)}) are in the mail.` : <>Our bank details are not entered yet, so the mail has none. <a href="/payments/bank" className="font-medium text-brand hover:underline">Enter them</a></>}</p>
           <div className="flex flex-col gap-2 pt-1">
             <button type="button" disabled={Boolean(why) || busy} onClick={() => void openMail()} title={why ?? undefined} className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-50">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{canSend ? "Review and send from the app" : "Review and save as a draft"}

@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { ArrowLeft, Lock } from "lucide-react";
 import { Card, Skeleton } from "@/components/ui";
 import { canUploadDocs, currentStaff } from "@/lib/auth";
+import { supplierAccount } from "@/lib/bank/data";
+import { canSaveBank } from "@/lib/bank/model";
 import { driveReady } from "@/lib/drive";
 import { q } from "@/lib/db";
 import { todayIST } from "@/lib/filters";
@@ -30,12 +32,13 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const [pay] = await q<{ pending: string | null }>(`select pending from public.v_payables where invoice_no = $1 and vendor = $2 and entity = $3 limit 1`, [invoice, party, entity]).catch(() => []);
   const pending = pay?.pending != null ? Number(pay.pending) : null;
   const [saved] = await q<{ value: Record<string, string> }>(`select value from public.settings where key = $1`, [`rtgs_remitter_${entity}`]).catch(() => []);
+  const known = await supplierAccount(row.vendor);
   return (
     <>
       {back}
       <h2 className="mb-1 font-display text-[1.3rem] font-bold tracking-[-0.01em]">RTGS / NEFT form</h2>
       <p className="mb-4 text-[0.92rem] text-muted">{row.vendor} · invoice {row.invoice_no}</p>
-      <RtgsForm supplier={row.vendor} invoiceNo={row.invoice_no} entity={entity} link={row.file_url} invoiceAmount={Number(row.amount)} pending={pending} today={todayIST()} drive={driveReady()} remitter={saved?.value ?? null} canSaveRemitter={["owner", "admin", "approver", "accounts"].includes(me?.role ?? "")} />
+      <RtgsForm supplier={row.vendor} invoiceNo={row.invoice_no} entity={entity} link={row.file_url} invoiceAmount={Number(row.amount)} pending={pending} today={todayIST()} drive={driveReady()} remitter={saved?.value ?? null} canSaveRemitter={canSaveBank(me?.role)} known={known} />
     </>
   );
 }

@@ -50,7 +50,11 @@ export async function syncMailbox(box: Box): Promise<SyncResult> {
     const ids = (list.messages ?? []).map((x) => x.id);
     result.looked_at = ids.length;
     const known = ids.length ? new Set((await serviceQuery<{ gmail_id: string }>(`select gmail_id from public.mill_mails where mailbox_id = $1 and gmail_id = any($2::text[])`, [box.mailbox_id, ids])).map((r) => r.gmail_id)) : new Set<string>();
-    for (const id of ids.filter((x) => !known.has(x)).slice(0, MAX_PER_RUN * 2)) {
+    // a mail that only shares the first word ("dispatch") was asked for again on every run. Our own record of the mailbox has its subject already, so Gmail is asked
+    // only about mails with the full wording and about mails too new to be in the record.
+    const other = new Set(ids.length ? (await serviceQuery<{ id: string }>(
+      `select x.gmail_message_id id from public.mail_messages x join public.mail_threads t on t.id = x.thread_id where t.mailbox_id = $1 and x.gmail_message_id = any($2::text[]) and t.subject is not null and position($3 in lower(t.subject)) = 0`, [box.mailbox_id, ids, wanted])).map((r) => r.id) : []);
+    for (const id of ids.filter((x) => !known.has(x) && !other.has(x)).slice(0, MAX_PER_RUN * 2)) {
       if (result.new_mails >= MAX_PER_RUN) break;
       const head = await gmail<Message>(token, `/messages/${id}`, { format: "metadata", metadataHeaders: "Subject" });
       if (!(header(head, "Subject") ?? "").toLowerCase().includes(wanted)) continue; // not a dispatch mail after all
@@ -96,7 +100,9 @@ export async function syncMailbox(box: Box): Promise<SyncResult> {
 export async function syncAll(): Promise<SyncResult[]> {
   const boxes = await serviceQuery<Box>(
     `select m.id mailbox_id, m.address, t.token_enc, t.sender_filter, t.subject_filter from public.mailboxes m join public.mailbox_tokens t on t.mailbox_id = m.id where m.active`);
-  const out: SyncResult[] = [];
-  for (const b of boxes) out.push(await syncMailbox(b));
+  // three at a time: one slow mailbox no longer uses up the time of all the others
+  const out: SyncResult[] = new Array(boxes.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, boxes.length) }, async () => { while (next < boxes.length) { const i = next++; out[i] = await syncMailbox(boxes[i]); } }));
   return out;
 }

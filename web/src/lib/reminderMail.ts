@@ -4,7 +4,8 @@
 
 export type Tone = "statement" | "firm";
 export type RemRow = { po: string; invoice: string; invoiceDate: string | null; dueDate: string | null; value: number; received: number; balance: number; days: number };
-export type RemInput = { entity: "SPF" | "SAI"; party: string; asOf: string; tone: Tone; overdue: RemRow[]; soon: RemRow[] };
+export type PayTo = { holder: string; bank: string; branch: string; account: string; ifsc: string; type: string }; // our own account, from the Bank details page
+export type RemInput = { entity: "SPF" | "SAI"; party: string; asOf: string; tone: Tone; overdue: RemRow[]; soon: RemRow[]; payTo?: PayTo | null };
 export type RemMail = { html: string; text: string };
 
 export const SOON_DAYS = 7; // invoices falling due in the next 7 days are listed for planning
@@ -55,6 +56,8 @@ export function buildReminder(i: RemInput): RemMail {
     "Thank you for your continued support. We value our association and look forward to your kind cooperation.",
   ];
   const sig = SIGNATURE[i.entity];
+  const to = i.payTo ? ([["Account holder", i.payTo.holder], ["Bank", i.payTo.bank], ["Branch", i.payTo.branch], ["Account no.", i.payTo.account], ["IFSC / RTGS code", i.payTo.ifsc], ["Type of account", i.payTo.type]] as const).filter(([, v]) => v) : [];
+  const payHtml = to.length ? `<p style="margin:14px 0 6px;font-weight:bold">Our bank details</p><table style="border-collapse:collapse;font-family:Arial,sans-serif" cellpadding="0" cellspacing="0">${to.map(([k, v]) => `<tr><td style="${td};background:#eef2f6">${esc(k)}</td><td style="${td};font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>` : "";
   const p = (s: string) => `<p style="margin:10px 0">${esc(s)}</p>`;
   const cell = (label: string, big: string, small: string, color: string) =>
     `<td style="border:1px solid #cfd6df;padding:10px 14px;vertical-align:top;min-width:140px"><div style="font-size:10px;letter-spacing:1px;color:#6b7785;font-weight:bold">${esc(label)}</div><div style="font-size:20px;font-weight:bold;color:${color};margin-top:3px">${esc(big)}</div><div style="font-size:11px;color:#6b7785;margin-top:2px">${esc(small)}</div></td>`;
@@ -66,7 +69,7 @@ export function buildReminder(i: RemInput): RemMail {
     + p("Dear Sir / Madam,") + intro.map(p).join("") + strip
     + table("A. Pending Invoices", "Days Overdue", i.overdue, total, "TOTAL", (r) => String(r.days))
     + (i.soon.length ? table("B. Invoices Falling Due Soon (for your planning)", "Due In", i.soon, soonTotal, "TOTAL FALLING DUE", (r) => plural(r.days, "day")) : "")
-    + `<div style="margin-top:16px">${outro.map(p).join("")}</div>`
+    + `<div style="margin-top:16px">${p(outro[0])}${payHtml}${outro.slice(1).map(p).join("")}</div>`
     + `<p style="margin:14px 0 0">${sig.map((l, k) => (k < 2 ? `<b>${esc(l)}</b>` : esc(l))).join("<br>")}</p></div>`;
 
   const line = (r: RemRow, k: number, last: string) => `${k + 1}. PO ${r.po || "-"} | Invoice ${r.invoice} | ${dmy(r.invoiceDate)} | due ${dmy(r.dueDate)} | invoice ${rs(r.value)} | received ${r.received > 0 ? rs(r.received) : "-"} | balance ${rs(r.balance)} | ${last}`;
@@ -74,6 +77,6 @@ export function buildReminder(i: RemInput): RemMail {
     `TOTAL PENDING ${rs(total)} (${plural(i.overdue.length, "invoice")})${oldest ? `, oldest overdue ${plural(oldest.days, "day")} (Inv ${oldest.invoice})` : ""}`, "",
     "A. Pending Invoices", ...i.overdue.map((r, k) => line(r, k, `${plural(r.days, "day")} overdue`)), `TOTAL ${rs(total)}`, "",
     ...(i.soon.length ? ["B. Invoices Falling Due Soon (for your planning)", ...i.soon.map((r, k) => line(r, k, `due in ${plural(r.days, "day")}`)), `TOTAL FALLING DUE ${rs(soonTotal)}`, ""] : []),
-    ...outro.flatMap((s) => [s, ""]), ...sig].join("\n");
+    outro[0], "", ...(to.length ? ["Our bank details", ...to.map(([k, v]) => `${k}: ${v}`), ""] : []), ...outro.slice(1).flatMap((s) => [s, ""]), ...sig].join("\n");
   return { html, text };
 }

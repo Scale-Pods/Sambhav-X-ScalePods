@@ -5,6 +5,8 @@ import { Badge, Card, Skeleton } from "@/components/ui";
 import { FilterShell } from "@/components/FilterBar";
 import { PayExtras } from "@/components/PayBar";
 import { FileLink, ListFooter, PayTable, day, linker, type Col } from "@/components/PayList";
+import { accountsOf, partyKey } from "@/lib/bank/data";
+import { tail } from "@/lib/bank/model";
 import { PAGE_SIZE, purchasesList, readPayParams, type PurchaseRow } from "@/lib/payments";
 import { rupees2, rupeesShort } from "@/lib/money";
 
@@ -25,7 +27,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const p = readPayParams(sp);
   const d = await purchasesList(p);
-  const me = await currentStaff();
+  const [me, banks] = await Promise.all([currentStaff(), accountsOf(d.rows.map((r) => r.vendor))]);
   const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
   const link = linker("/payments/purchases", sp);
   const cols: Col<PurchaseRow>[] = [
@@ -41,7 +43,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "purchased_by", label: "Bought by", cell: (r) => r.purchased_by },
     { key: "checked_by", label: "Checked by", cell: (r) => r.checked_by },
     { label: "Bill", info: "A link to the bill file (scan or PDF).", cell: (r) => <FileLink url={r.file_url} /> },
-    { label: "Pay", info: "Fills HDFC's RTGS / NEFT form (PDF) for this invoice: the supplier's bank details are read from its bill.", cell: (r) => (!r.app_id && Number(r.amount) > 0 && r.invoice_no && r.vendor ? <Link prefetch={false} href={`/payments/purchases/rtgs?${new URLSearchParams({ inv: r.invoice_no, party: r.vendor, entity: r.entity })}`} className="rounded-md border border-line bg-field px-2 py-1 text-[0.78rem] font-medium text-brand hover:border-brand">RTGS form</Link> : null) },
+    { label: "Bank", info: "The supplier's saved bank account. It fills the RTGS / NEFT form by itself. Kept under Bank details.", cell: (r) => { const a = banks.get(partyKey(r.vendor)); return a ? <Link prefetch={false} href="/payments/bank" title={`${a.holder}, ${a.bank}, ${a.ifsc}`} className="whitespace-nowrap text-[0.82rem] text-brand hover:underline">{a.bank.split(" ")[0]} {tail(a.account)}</Link> : null; } },
+    { label: "Pay", info: "Fills HDFC's RTGS / NEFT form (PDF) for this invoice: the supplier's saved bank details fill it, or they are read from its bill.", cell: (r) => (!r.app_id && Number(r.amount) > 0 && r.invoice_no && r.vendor ? <Link prefetch={false} href={`/payments/purchases/rtgs?${new URLSearchParams({ inv: r.invoice_no, party: r.vendor, entity: r.entity })}`} className="rounded-md border border-line bg-field px-2 py-1 text-[0.78rem] font-medium text-brand hover:border-brand">RTGS form</Link> : null) },
     ...(remove ? [{ label: "Actions", cell: (r: PurchaseRow) => <ArchiveOne kind="purchase" item={purchaseItem(r)} /> }] : []),
   ];
   return (

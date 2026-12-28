@@ -1,9 +1,12 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Badge, Card, Skeleton } from "@/components/ui";
 import { ParamSelect } from "@/components/FilterBar";
 import { PayBar } from "@/components/PayBar";
 import { FileLink, ListFooter, PayTable, day, linker, type Col } from "@/components/PayList";
+import { accountsOf, partyKey } from "@/lib/bank/data";
+import { tail } from "@/lib/bank/model";
 import { PAGE_SIZE, payablesList, readPayParams, type PayableRow } from "@/lib/payments";
 import { rupeesShort, rupees2 } from "@/lib/money";
 
@@ -26,7 +29,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const p = readPayParams(sp);
   const d = await payablesList(p);
-  const me = await currentStaff();
+  const [me, banks] = await Promise.all([currentStaff(), accountsOf(d.rows.map((r) => r.vendor))]);
   const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
   const link = linker("/payments/payables", sp);
   const cols: Col<PayableRow>[] = [
@@ -44,6 +47,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "overdue_days", kind: "number", label: "Late", right: true, cell: (r) => (Number(r.overdue_days) > 0 && Number(r.pending) > 0 ? <span className={Number(r.overdue_days) > 30 ? "font-semibold text-bad" : "text-warn"}>{r.overdue_days} d</span> : "") },
     { key: "checked", label: "Checked", cell: (r) => (r.checked ? <Badge tone="ok">Checked</Badge> : null) },
     { label: "Bill", info: "A link to the bill file (scan or PDF).", cell: (r) => <FileLink url={r.file_url} /> },
+    { label: "Bank", info: "The supplier's saved bank account. It fills the RTGS / NEFT form by itself. Kept under Bank details.", cell: (r) => { const a = banks.get(partyKey(r.vendor)); return a ? <Link prefetch={false} href="/payments/bank" title={`${a.holder}, ${a.bank}, ${a.ifsc}`} className="whitespace-nowrap text-[0.82rem] text-brand hover:underline">{a.bank.split(" ")[0]} {tail(a.account)}</Link> : null; } },
     { key: "remark", label: "Note", info: "The remark written against the bill in the payment sheet.", cell: (r) => r.remark, nowrap: false },
     ...(edit || remove ? [{ label: "Actions", cell: (r: PayableRow) => (
       <span className="inline-flex items-center justify-end gap-1.5">

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { Card, Skeleton } from "@/components/ui";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
+import { ourAccount } from "@/lib/bank/data";
 import { canWrite, liveMailboxes } from "@/lib/mail/live";
 import { contactHints, contactOf, historyOf, reminderRows } from "@/lib/reminders";
 import { ReminderEditor } from "../ReminderEditor";
@@ -29,14 +30,14 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const back = <Link href="/payments/reminders" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"><ArrowLeft className="h-4 w-4" /> All customers</Link>;
   if (!party) return <>{back}<Card><p className="px-5 py-10 text-muted">Which customer? Choose one from the list.</p></Card></>;
   const me = await currentStaff().catch(() => null);
-  const [{ asOf, overdue, soon }, hints, saved, history, box] = await Promise.all([reminderRows(party, entity), contactHints(party).catch(() => []), contactOf(party), historyOf(party), sender()]);
+  const [{ asOf, overdue, soon }, hints, saved, history, box, payTo] = await Promise.all([reminderRows(party, entity), contactHints(party).catch(() => []), contactOf(party), historyOf(party), sender(), ourAccount(entity)]);
   if (overdue.length === 0) return <>{back}<Card><p className="px-5 py-10 text-muted">{party} has no invoice past its due date, so there is nothing to remind about.</p></Card></>;
   const writable = Boolean(box) && canUploadDocs(me?.role) && (await canWrite(box!.id).catch(() => false));
   return (
     <>
       {back}
       <h2 className="mb-4 font-display text-[1.3rem] font-bold tracking-[-0.01em]">Payment reminder: {party}</h2>
-      <ReminderEditor party={party} entity={entity} asOf={asOf} overdue={overdue} soon={soon} hints={hints} box={box} writable={writable} canSend={canDecide(me?.role)} saved={saved} history={history} />
+      <ReminderEditor party={party} entity={entity} asOf={asOf} overdue={overdue} soon={soon} hints={hints} box={box} writable={writable} canSend={canDecide(me?.role)} saved={saved} history={history} payTo={payTo} />
     </>
   );
 }

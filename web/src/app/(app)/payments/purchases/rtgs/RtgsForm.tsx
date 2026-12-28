@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, Eye, ExternalLink, FileUp, Loader2, RefreshCw, Save } from "lucide-react";
+import { sameAccount as sameBank, tail, type SavedAccount } from "@/lib/bank/model";
 import { rupeesInWords } from "@/lib/rupeesWords";
+import { saveBank } from "../../bank/actions";
 
 type Read = { holder: string; bank: string; account: string; branch: string; ifsc: string; invoice_total: string; warnings: string[]; model: string };
 type Remitter = { name: string; account: string; mobile: string; tel: string; email: string; address: string };
@@ -13,17 +15,21 @@ const EMPTY: Remitter = { name: "", account: "", mobile: "", tel: "", email: "",
 
 /** Prepares HDFC's RTGS / NEFT form for one purchase invoice: the app reads the supplier's bank details off the bill, the person checks and changes
  *  anything on the screen, looks at the filled form, and downloads it as a PDF ready to print and sign. */
-export function RtgsForm({ supplier, invoiceNo, entity, link, invoiceAmount, pending, drive, remitter: savedRemitter, canSaveRemitter }: {
+export function RtgsForm({ supplier, invoiceNo, entity, link, invoiceAmount, pending, drive, remitter: savedRemitter, canSaveRemitter, known }: {
   supplier: string; invoiceNo: string; entity: "SPF" | "SAI"; link: string | null; invoiceAmount: number; pending: number | null; today: string; drive: boolean;
   remitter: Partial<Remitter> | null; canSaveRemitter: boolean;
+  known: SavedAccount | null; // the account saved for this supplier: it fills the form, and the bill is compared with it
 }) {
   const start = pending != null && pending > 0 ? pending : invoiceAmount;
-  const [state, setState] = useState<"idle" | "reading" | "done" | "error">(link && drive ? "reading" : "idle");
-  const [err, setErr] = useState<string | null>(link && !drive ? "This server cannot open the bill in Drive yet, so upload the invoice file instead." : null);
+  const [state, setState] = useState<"idle" | "reading" | "done" | "error">(known ? "done" : link && drive ? "reading" : "idle");
+  const [err, setErr] = useState<string | null>(!known && link && !drive ? "This server cannot open the bill in Drive yet, so upload the invoice file instead." : null);
   const [read, setRead] = useState<Read | null>(null);
   // the supplier (beneficiary)
-  const [holder, setHolder] = useState(""); const [account, setAccount] = useState(""); const [again, setAgain] = useState("");
-  const [bank, setBank] = useState(""); const [branch, setBranch] = useState(""); const [ifsc, setIfsc] = useState("");
+  const [holder, setHolder] = useState(known?.holder ?? ""); const [account, setAccount] = useState(known?.account ?? ""); const [again, setAgain] = useState("");
+  const [bank, setBank] = useState(known?.bank ?? ""); const [branch, setBranch] = useState(known?.branch ?? ""); const [ifsc, setIfsc] = useState(known?.ifsc ?? "");
+  // the bill against the saved account: read quietly while the form is already filled
+  const [compare, setCompare] = useState<"" | "reading" | "same" | "different" | "unread">(known && link && drive ? "reading" : "");
+  const [kept, setKept] = useState<SavedAccount | null>(known), [bankMsg, setBankMsg] = useState<{ ok: boolean; text: string; ask?: boolean } | null>(null);
   const [benAddress, setBenAddress] = useState(""); const [benContact, setBenContact] = useState("");
   const [acType, setAcType] = useState<"Resident" | "Non Resident" | "FCRA">("Resident");
   // the payment
@@ -58,7 +64,15 @@ export function RtgsForm({ supplier, invoiceNo, entity, link, invoiceAmount, pen
       apply(j);
     } catch { fail("The connection failed. Please try again."); }
   }, [link, supplier, apply]);
-  useEffect(() => { if (link && drive && !ran.current) { ran.current = true; void readFromBill(); } }, [link, drive, readFromBill]);
+  const compareWithBill = useCallback(async (saved: SavedAccount) => {
+    try {
+      const res = await fetch("/api/payments/rtgs/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link, supplier }) });
+      const j = (await res.json().catch(() => ({}))) as Read & { ok?: boolean };
+      if (!res.ok || !j.ok || !j.account || !j.ifsc) { setCompare("unread"); return; }
+      setRead({ ...j, warnings: [] }); setCompare(sameBank(j, saved) ? "same" : "different");
+    } catch { setCompare("unread"); }
+  }, [link, supplier]);
+  useEffect(() => { if (link && drive && !ran.current) { ran.current = true; void Promise.resolve().then(() => (known ? compareWithBill(known) : readFromBill())); } }, [link, drive, known, compareWithBill, readFromBill]);
 
   async function upload(f: File | undefined) {
     if (!f) return;
@@ -84,7 +98,8 @@ export function RtgsForm({ supplier, invoiceNo, entity, link, invoiceAmount, pen
 
   const amt = Number(amount);
   const accountOk = /^\d{9,18}$/.test(account), ifscOk = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc.toUpperCase());
-  const sameAccount = again.length > 0 && again === account;
+  const fromSaved = kept !== null && sameBank({ account, ifsc }, kept); // checked and typed twice when it was saved
+  const sameAccount = fromSaved || (again.length > 0 && again === account);
   const ourAccountOk = !me.account || /^\d{9,18}$/.test(me.account);
   const words = useMemo(() => (amt > 0 ? rupeesInWords(amt) : ""), [amt]);
   const ready = holder.trim() && accountOk && ifscOk && sameAccount && ourAccountOk && verify && checked && amt > 0;
@@ -94,6 +109,13 @@ export function RtgsForm({ supplier, invoiceNo, entity, link, invoiceAmount, pen
 
   // a preview made before a change no longer matches: say so instead of showing an old form as if it were current
   const stale = preview != null && previewOf !== body();
+
+  async function keep(change: boolean) {
+    const a = { holder, bank, branch, account, ifsc: ifsc.toUpperCase(), type: "Current" };
+    const r = await saveBank({ side: "supplier", party: supplier }, a, { source: read ? "bill" : "typed", invoice: read ? invoiceNo : null }, change).catch(() => ({ ok: false as const, error: "The connection failed.", ask: false }));
+    if (r.ok) { setKept({ ...a, id: r.id ?? "", side: "supplier", entity: null, party: supplier, source: "typed", invoice: invoiceNo, by: null, on: "today" }); setBankMsg({ ok: true, text: `Saved for ${supplier}: the next form fills itself.` }); }
+    else setBankMsg({ ok: false, text: r.error.replace(/^Please check:\s*/, ""), ask: r.ask });
+  }
 
   async function make(kind: "preview" | "pdf") {
     setBusy(kind); setErr(null);
@@ -109,6 +131,7 @@ export function RtgsForm({ supplier, invoiceNo, entity, link, invoiceAmount, pen
       }
       const a = document.createElement("a"); a.href = url; a.download = `rtgs-${invoiceNo.replace(/[^\w.-]+/g, "-")}.pdf`; document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+      if (canSaveRemitter && !fromSaved && !kept) await keep(false); // the first form for a supplier saves the account that was checked
     } catch { setErr("The connection failed. Please try again."); } finally { setBusy(""); }
   }
 
@@ -142,11 +165,19 @@ export function RtgsForm({ supplier, invoiceNo, entity, link, invoiceAmount, pen
               </ul>
             )}
             {mismatch && <p className="mb-3 rounded-md bg-warn-soft px-3 py-2 text-[0.84rem] text-warn">The bill&apos;s total (₹{inr.format(Number(read!.invoice_total))}) is not the invoice amount in the sheet (₹{inr.format(invoiceAmount)}). Check that this is the right bill.</p>}
+            {kept && fromSaved && compare !== "different" && <p className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-ok-soft px-3 py-2 text-[0.86rem] text-ok"><Check className="h-4 w-4 shrink-0" />Filled from the saved account{kept.by ? `, entered by ${kept.by} on ${kept.on}` : ""}.
+              {compare === "reading" && <span className="inline-flex items-center gap-1.5 text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" />Comparing it with the bill…</span>}{compare === "same" && " This bill shows the same account."}{compare === "unread" && <span className="text-muted">The bill could not be compared: check it yourself.</span>}</p>}
+            {compare === "different" && kept && read && (
+              <div role="alert" className="mb-3 space-y-2 rounded-md border border-bad/50 bg-bad-soft px-3 py-2.5 text-[0.88rem] text-bad">
+                <p className="flex gap-2 font-semibold"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />This bill shows a different account: {read.bank} {tail(read.account)}, {read.ifsc}. The saved one is {kept.bank} {tail(kept.account)}, {kept.ifsc}.</p>
+                <p>Before paying, call the supplier on a number you already had, not one from the bill or a mail. A changed account is a common way to steal a payment.</p>
+                {fromSaved ? <button type="button" onClick={() => apply({ ...read, warnings: [] })} className="rounded-md border border-bad px-2.5 py-1 font-medium hover:bg-card">Use the account on the bill</button> : <button type="button" onClick={() => { setHolder(kept.holder); setAccount(kept.account); setBank(kept.bank); setBranch(kept.branch); setIfsc(kept.ifsc); setAgain(""); setChecked(false); }} className="rounded-md border border-bad px-2.5 py-1 font-medium hover:bg-card">Go back to the saved account</button>}
+              </div>)}
             {state !== "reading" && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={lab + " sm:col-span-2"}>Name (account holder)<input value={holder} onChange={(e) => setHolder(e.target.value)} className={field + " mt-1"} autoComplete="off" /></label>
                 <label className={lab}>Account number<input value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className={field + " mt-1 font-mono" + (account && !accountOk ? " border-bad" : "")} autoComplete="off" /></label>
-                <label className={lab}>Type the account number again<input value={again} onChange={(e) => setAgain(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className={field + " mt-1 font-mono" + (again && !sameAccount ? " border-bad" : "")} autoComplete="off" onPaste={(e) => e.preventDefault()} /></label>
+                {!fromSaved && <label className={lab}>Type the account number again<input value={again} onChange={(e) => setAgain(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className={field + " mt-1 font-mono" + (again && !sameAccount ? " border-bad" : "")} autoComplete="off" onPaste={(e) => e.preventDefault()} /></label>}
                 <label className={lab}>Bank<input value={bank} onChange={(e) => setBank(e.target.value)} className={field + " mt-1"} autoComplete="off" /></label>
                 <label className={lab}>IFSC code<input value={ifsc} onChange={(e) => setIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} maxLength={11} className={field + " mt-1 font-mono" + (ifsc && !ifscOk ? " border-bad" : "")} autoComplete="off" /></label>
                 <label className={lab}>Branch<input value={branch} onChange={(e) => setBranch(e.target.value)} className={field + " mt-1"} autoComplete="off" /></label>
@@ -209,6 +240,8 @@ export function RtgsForm({ supplier, invoiceNo, entity, link, invoiceAmount, pen
               {busy === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Download PDF
             </button>
           </div>
+          {bankMsg && <div className={"space-y-1.5 text-[0.82rem] " + (bankMsg.ok ? "text-ok" : "text-bad")}><p>{bankMsg.text}</p>{bankMsg.ask && <button type="button" onClick={() => void keep(true)} className="rounded-md border border-bad px-2.5 py-1 font-medium">Yes, the change is confirmed: save it</button>}</div>}
+          {canSaveRemitter && kept && !fromSaved && ready && !bankMsg?.ask && <button type="button" onClick={() => void keep(false)} className="text-[0.82rem] font-medium text-brand hover:underline">Save this as {supplier}&apos;s account from now on</button>}
           {!ready && state !== "reading" && <p className="text-[0.78rem] text-muted">{why}</p>}
           {meChanged && canSaveRemitter && <p className="text-[0.78rem] text-muted">Our details were changed but not saved: the form uses them as typed; save them for next time.</p>}
           {err && state !== "error" && <p className="text-[0.84rem] text-bad">{err}</p>}
