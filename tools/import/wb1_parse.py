@@ -12,6 +12,7 @@ A sale that names several heats is shared over those lots by remaining weight (e
 Sales whose key was never purchased are NOT turned into stock: they go to the exceptions list.
 """
 import csv
+import datetime as dt
 import io
 import re
 import sys
@@ -42,6 +43,10 @@ PLOTISH = {"PLOT", "NEW PLOT"}
 
 
 def num(v):
+    """A number, also when the sheet holds it as text ('3', ' 1,250 '): whole blocks of the sheet are typed that way, and skipping them lost their sales."""
+    if isinstance(v, str):
+        s = v.strip().replace(",", "")
+        return float(s) if re.fullmatch(r"\d+(\.\d+)?", s) else None
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
@@ -64,7 +69,16 @@ def norm(v):
 
 
 def as_date(v):
-    return v.date().isoformat() if hasattr(v, "date") and not isinstance(v, str) else None
+    """A date, also when it is typed as text the way the sheet writes it: day-month-year ('25-4-26')."""
+    if isinstance(v, str):
+        m = re.fullmatch(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})", v.strip())
+        if not m:
+            return None
+        try:
+            return dt.date(int(m[3]) + (2000 if len(m[3]) == 2 else 0), int(m[2]), int(m[1])).isoformat()
+        except ValueError:
+            return None
+    return v.date().isoformat() if hasattr(v, "date") else None
 
 
 def tokens(cell):

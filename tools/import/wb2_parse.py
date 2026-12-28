@@ -29,10 +29,15 @@ SRC = DATA / "1_1_26-31_3_27 _ STOCK _ SPF & RS.xlsx"
 TABS = {"SA 537": "SA 537 CL 1", "690 QL": "S690QL", "ROCKSTAR 400": "ROCKSTAR 400", "ROCKSTAR 500": "ROCKSTAR 500"}
 
 P = dict(date=1, thk=2, wid=3, len=4, nos=5, wt=6, heat=7, plate=8, tc=9, link=10, con=11, con_link=12, hsn=13, rate=14)
+# where the sales block sits when no column was inserted; sales_cols() follows the heading row, so an inserted column cannot hide the sales
 S = dict(date=17, inv=18, vno=19, thk=20, wid=21, len=22, nos=23, wt=24, plot=25, plate=26)
 
 
 def num(v):
+    """A number, also when the sheet holds it as text ('10', ' 1,250 ')."""
+    if isinstance(v, str):
+        t = v.strip().replace(",", "")
+        return float(t) if re.fullmatch(r"\d+(\.\d+)?", t) else None
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
@@ -55,7 +60,27 @@ def norm(v):
 
 
 def as_date(v):
+    """A date, also when it is typed as text: day-month-year ('25-4-26')."""
+    if isinstance(v, str):
+        m = re.fullmatch(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})", v.strip())
+        if not m:
+            return None
+        try:
+            return dt.date(int(m[3]) + (2000 if len(m[3]) == 2 else 0), int(m[2]), int(m[1]))
+        except ValueError:
+            return None
     return v.date() if isinstance(v, dt.datetime) else (v if isinstance(v, dt.date) else None)
+
+
+def sales_cols(ws, r):
+    """The sales columns of a section, from its heading row: the block starts at the second DATE heading."""
+    at = next((c for c in range(P["rate"] + 1, ws.max_column + 1) if str(ws.cell(r, c).value).strip().upper() == "DATE"), None)
+    if at is None:
+        return S
+    cols = {k: c + at - S["date"] for k, c in S.items()}
+    if str(ws.cell(r, cols["thk"]).value).strip().upper() != "THK" or str(ws.cell(r, cols["wt"]).value).strip().upper() != "WT":
+        raise ValueError(f"row {r}: the sales headings are not in the expected order")
+    return cols
 
 
 def parse(wv, wf, tabs=None):
@@ -64,10 +89,12 @@ def parse(wv, wf, tabs=None):
     for tab, grade in (tabs or TABS).items():
         ws, wsf = wv[tab], wf[tab]
         by_plate: dict[str, dict] = {}
+        sc = S
         carry = dict(date=None, inv=None, vno=None)
         for r in range(4, ws.max_row + 1):
             if str(ws.cell(r, P["date"]).value).strip().upper() == "DATE":
                 carry = dict(date=None, inv=None, vno=None)       # new thickness section
+                sc = sales_cols(ws, r)
                 continue
             if str(ws.cell(r, P["wt"]).value).strip().lower() == "total pur":
                 continue
@@ -100,13 +127,13 @@ def parse(wv, wf, tabs=None):
                                   inv=None, vno=None))
 
             # ---- sales side (date / invoice carried forward)
-            sd, si, sv = as_date(ws.cell(r, S["date"]).value), txt(ws.cell(r, S["inv"]).value), txt(ws.cell(r, S["vno"]).value)
+            sd, si, sv = as_date(ws.cell(r, sc["date"]).value), txt(ws.cell(r, sc["inv"]).value), txt(ws.cell(r, sc["vno"]).value)
             if sd or si:
                 carry = dict(date=sd or carry["date"], inv=si or carry["inv"], vno=sv or carry["vno"])
-            sthk, swt, splate = num(ws.cell(r, S["thk"]).value), num(ws.cell(r, S["wt"]).value), txt(ws.cell(r, S["plate"]).value)
+            sthk, swt, splate = num(ws.cell(r, sc["thk"]).value), num(ws.cell(r, sc["wt"]).value), txt(ws.cell(r, sc["plate"]).value)
             if sthk is not None and swt and splate:
                 key = norm(splate)
-                nos = num(ws.cell(r, S["nos"]).value)
+                nos = num(ws.cell(r, sc["nos"]).value)
                 if carry["date"] is None:
                     exc.append((tab, r, "sale row without a date", splate))
                 moves.append(dict(tab=tab, row=r, key=key, type="sale", date=carry["date"], weight_kg=-swt,

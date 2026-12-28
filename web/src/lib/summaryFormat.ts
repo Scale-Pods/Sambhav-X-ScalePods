@@ -35,6 +35,9 @@ const QUARTERS = {
   WB2: { from: "2026-01-01", labels: [["25-26 Q4", "Jan–Mar 26"], ["26-27 Q1", "Apr–Jun 26"], ["26-27 Q2", "Jul–Sep 26"], ["26-27 Q3", "Oct–Dec 26"], ["26-27 Q4", "Jan–Mar 27"]] },
 } as const;
 
+/** The quarters of a stock book as the sheet's total lines name them: Q1, Q2, ... */
+export const QUARTERS_OF = (book: "WB1" | "WB2") => QUARTERS[book].labels.map((_, i) => ({ label: `Q${i + 1}`, from: addMonths(QUARTERS[book].from, 3 * i), to: addMonths(QUARTERS[book].from, 3 * i + 3) }));
+
 const num = (s: string | undefined | null) => { const n = Number(String(s ?? "").replace(/[₹,\s]/g, "")); return Number.isFinite(n) ? n : null; };
 /** "14 / 14.5 / 15 MM" -> [14, 14.5, 15] */
 const bandOf = (label: string) => label.replace(/mm/i, "").split("/").map((x) => Number(x.trim())).filter((n) => Number.isFinite(n) && n > 0);

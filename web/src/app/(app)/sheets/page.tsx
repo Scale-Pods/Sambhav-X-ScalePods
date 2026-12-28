@@ -9,6 +9,9 @@ import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "-";
 
+// the two stock sheets open as an exact copy, with their colours
+const COPY_OF: Record<string, string> = { wb1_stock_ims: "/sheets/stock/WB1?view=copy", wb2_stock_spf_rs: "/sheets/stock/WB2?view=copy" };
+
 export default function SheetsPage() {
   return (
     <>
@@ -35,7 +38,7 @@ async function Body() {
       {books.length > 0 && (
         <section>
           <h2 className="font-display text-lg font-bold">Stock books, laid out like your sheets</h2>
-          <p className="mt-1 max-w-3xl text-[0.9rem] text-muted">Purchase, sales and balance side by side, by thickness, tab by tab. Built from the checked stock ledger, so the balance is calculated from the rows.</p>
+          <p className="mt-1 max-w-3xl text-[0.9rem] text-muted">Laid out and coloured like your sheet: one line per plate, straight across from purchase to sales to balance. Switch to Exact Google Sheet inside to see the sheet itself.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {books.map((b) => (
               <Link key={b.code} href={`/sheets/stock/${b.code}`} className="block rounded-lg border border-line bg-card p-5 shadow-[0_1px_2px_rgba(24,34,45,0.04)] transition-colors hover:border-accent/50">
@@ -81,7 +84,7 @@ async function Body() {
                 </>
               );
               return s.active && s.tabs ? (
-                <Link key={s.key} href={`/sheets/${s.key}`} className="block rounded-lg border border-line bg-card p-5 shadow-[0_1px_2px_rgba(24,34,45,0.04)] transition-colors hover:border-accent/50">{body}</Link>
+                <Link key={s.key} href={COPY_OF[s.key] ?? `/sheets/${s.key}`} className="block rounded-lg border border-line bg-card p-5 shadow-[0_1px_2px_rgba(24,34,45,0.04)] transition-colors hover:border-accent/50">{body}</Link>
               ) : (
                 <div key={s.key} className="rounded-lg border border-dashed border-line bg-card/60 p-5 opacity-75">{body}</div>
               );

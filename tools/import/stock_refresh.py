@@ -90,6 +90,32 @@ def match(live, db, book):
     return out
 
 
+def sheet_sold(ws) -> float:
+    """What the tab itself says was sold: the numbers under its "Total Sale" labels, one per thickness."""
+    total = 0.0
+    for r in range(1, ws.max_row):
+        for c in range(1, ws.max_column + 1):
+            if str(ws.cell(r, c).value or "").strip().lower() == "total sale":
+                v = next((x for x in (ws.cell(r + 1, k).value for k in range(c, c + 3)) if isinstance(x, (int, float)) and not isinstance(x, bool)), 0)
+                total += float(v)
+    return total
+
+
+def reading_gaps(code, tabs, sales) -> list:
+    """Tabs where the sale lines that were read fall well short of the tab's own totals: a changed layout or a new way of typing is hiding sales.
+    (Sales were missed for weeks this way: a column added to 690 QL, and thicknesses typed as text in 16M03.)"""
+    read = defaultdict(float)
+    for s in sales:
+        read[s["tab"]] += abs(s["weight_kg"])
+    out = []
+    for tab, ws in tabs.items():
+        said = sheet_sold(ws)
+        if said - read[tab] > max(5000, 0.1 * said):
+            out.append((tab, said, read[tab]))
+            print(f"WARNING {code} {tab}: the sheet says {said:,.0f} kg sold, only {read[tab]:,.0f} kg was read")
+    return out
+
+
 def main() -> None:
     sheets, _ = sheets_sync.google()
     with psycopg.connect(sheets_sync.db_url()) as conn:
@@ -103,6 +129,8 @@ def main() -> None:
         v2, f2 = live_book.fetch(sheets, sid["wb2_stock_spf_rs"], set(wb2_parse.TABS))
         lots2, moves2, exc2 = wb2_parse.parse(v2, f2)
         print(f"WB1 live: {len(lots1)} plates, {sum(l['sheet_wt'] for l in lots1):,.0f} kg received, {len(alloc1)} sale lines | WB2 live: {len(lots2)} plates, {sum(l['sheet_wt'] for l in lots2):,.0f} kg, {sum(1 for m in moves2 if m['type']=='sale')} sale lines")
+
+        gaps = [("WB1", *g) for g in reading_gaps("WB1", v1, sales1)] + [("WB2", *g) for g in reading_gaps("WB2", v2, [m for m in moves2 if m["type"] == "sale"])]
 
         cur.execute("select id, owner_entity_id, code from public.stock_books where code in ('WB1','WB2')")
         books = {c: (i, e) for i, e, c in cur.fetchall()}
@@ -195,7 +223,8 @@ def main() -> None:
 
         cur.execute("alter table public.stock_movements disable trigger stock_movements_balance")
         added_lots = added_sales = 0
-        exceptions = []
+        exceptions = [("weight_warning", "error", f"{code} tab {tab}: many sales in the sheet are not being read, so its stock shows too high. Ask ScalePods to check the sheet reader.",
+                       {"tab": tab, "sheet_sold_kg": round(said), "read_kg": round(got)}, None, None) for code, tab, said, got in gaps]
         for code, p in plan.items():
             bid, eid = books[code]
             live, mp = p["live"], p["mp"]
@@ -242,6 +271,8 @@ def main() -> None:
                 note = f"{code} live {l['tab']} row {s['row']}: invoice {s.get('inv')}, V.NO {s.get('vno')} (added {TODAY})"
                 if s.get("buyer"):
                     note += f", buyer {s['buyer']}"
+                if s.get("plot"):
+                    note += f", plot {s['plot']}"
                 if not d:
                     d = l["receipt_date"] if isinstance(l["receipt_date"], str) else l["receipt_date"].isoformat()
                     note += "; DATE UNKNOWN in the sheet, placed on the plate's receipt date"

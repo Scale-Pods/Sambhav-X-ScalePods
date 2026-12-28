@@ -9,7 +9,9 @@ import { summaryXlsx } from "@/lib/summaryXlsx";
 import { summaryFormat } from "@/lib/summaryFormat";
 import { summaryFormatXlsx } from "@/lib/summaryFormatXlsx";
 import { stockBookTabs, stockSheetTab } from "@/lib/stockSheet";
-import { stockSheetXlsx } from "@/lib/stockSheetXlsx";
+import { stockPicture } from "@/lib/stockPicture";
+import { QUARTERS_OF } from "@/lib/summaryFormat";
+import { pictureXlsx } from "@/lib/pictureXlsx";
 import { compare, partiesList, readTallyParams } from "@/lib/tally";
 import { marketAll, readFilters } from "@/lib/market/data";
 import { relationLabel, SEGMENTS, statusLabel } from "@/lib/market/labels";
@@ -63,8 +65,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ kind: strin
     const want = sp.tab ? all.filter((t) => t.tab === sp.tab) : all; // one grade tab, or the whole book
     if (want.length === 0) return NextResponse.json({ error: "No such tab" }, { status: 404 });
     const tabs = [];
-    for (const t of want) tabs.push({ tab: t.tab, sections: (await stockSheetTab(book, t.tab, "")).sections });
-    const file = await stockSheetXlsx(book, tabs);
+    for (const t of want) tabs.push({ tab: t.tab, picture: stockPicture(t.tab, (await stockSheetTab(book, t.tab, "")).sections, { today: todayIST(), quarters: QUARTERS_OF(book) }).picture });
+    const file = await pictureXlsx(book, tabs);
     return new NextResponse(new Uint8Array(file), {
       headers: {
         "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
