@@ -16,7 +16,7 @@ const STEPS: [string, string][] = [
   ["Order entries.", "One box for each grade and size. Write the size as you do in the form. Press “Add another item” for the next one."],
   ["Other details, charges, transport and testing.", "Tick what is needed. Write NA where there is no charge. Fields without a * can be left empty."],
   ["Press “Save order”.", "The order gets a number that starts with APP- and shows in All orders as Open."],
-  ["When material goes out,", "open the order and press “Mark sent” on each item. When every item is sent the order shows Complete. Transporter and vehicle can be filled in there too."],
+  ["When material goes out,", "open the order and press “Mark sent” on each item. When every item is sent the order shows Complete. Vehicle, transporter and the dispatch screenshot go under Dispatch on the same page, and the status can be chosen by hand."],
   ["Made a mistake?", "Open the order, press “Archive order” (owner, administrator or approver), then enter it again. Undo is offered for 15 seconds, and archived orders can be restored later from the three dots."],
 ];
 

@@ -231,13 +231,13 @@ export const TOOLS: Tool[] = [
   {
     name: "orders_search",
     who: "admin",
-    description: "Customer orders (the Dispatch FMS): by client, PO number, order number, status or date. Returns how many orders match (total, open, complete) and the orders with grades, status and vehicles. An order's status is 'Open' (not fully dispatched: pending) or 'Complete' (all lines dispatched). For 'how many orders are pending' use status Open and read the counts.",
-    schema: { type: "object", properties: { client: { ...P, description: "customer name, or part of it; spaces and punctuation do not matter" }, po_no: P, order_no: P, status: { ...P, description: "Open (pending) or Complete" }, since: DATE, limit: N } },
+    description: "Customer orders (the Dispatch FMS): by client, PO number, order number, status or date. Returns how many orders match (total, open, complete) and the orders with grades, status and vehicles. An order's status is 'Open' (not fully dispatched: pending), 'Complete' (dispatched) or 'Closed' (nothing more will be sent); it follows the dispatch ticks unless someone chose it by hand (status_by_hand). For 'how many orders are pending' use status Open and read the counts.",
+    schema: { type: "object", properties: { client: { ...P, description: "customer name, or part of it; spaces and punctuation do not matter" }, po_no: P, order_no: P, status: { ...P, description: "Open (pending), Complete or Closed" }, since: DATE, limit: N } },
     async run(i, ctx) {
       const st0 = str(i.status, 20);
-      const status = !st0 ? null : /pend|open|not.*(done|dispatch|deliver)|undeliver|incomplete/i.test(st0) ? "Open" : /complete|done|deliver|dispatched|closed|finish/i.test(st0) ? "Complete" : st0;
+      const status = !st0 ? null : /pend|open|not.*(done|dispatch|deliver)|undeliver|incomplete/i.test(st0) ? "Open" : /close|cancel/i.test(st0) ? "Closed" : /complete|done|deliver|dispatched|finish/i.test(st0) ? "Complete" : st0;
       const rows = await q<{ order_no: string; first_row: number | null; total_matching: number; open_matching: number } & Record<string, unknown>>(
-        `select o.order_no, o.company, o.salesperson, o.client, o.po_no, o.order_date::text, o.etd::text, o.delivery_location, o.lines, o.done_lines, o.status, o.grades, o.vehicles,
+        `select o.order_no, o.company, o.salesperson, o.client, o.po_no, o.order_date::text, o.etd::text, o.delivery_location, o.lines, o.done_lines, o.status, o.status_by_hand, o.grades, o.transporters, o.vehicles,
                 (select min(l.row_no)::int from public.v_order_lines l where l.order_key = o.order_key) first_row,
                 (count(*) over ())::int total_matching, (count(*) filter (where o.status = 'Open') over ())::int open_matching
            from public.v_orders o
@@ -257,7 +257,7 @@ export const TOOLS: Tool[] = [
   {
     name: "order_detail",
     who: "admin",
-    description: "All lines of one order (grade, size, quantity, rate, material source, transporter, vehicle, done).",
+    description: "One order: its status, all its lines (grade, size, quantity, rate, material source, transporter, vehicle, done) and the dispatch details typed into the app (date, vehicle, transporter, LR number, note).",
     schema: { type: "object", properties: { order_no: P }, required: ["order_no"] },
     async run(i, ctx) {
       const rows = await q<{ row_no: number } & Record<string, unknown>>(
@@ -266,7 +266,9 @@ export const TOOLS: Tool[] = [
       const page = appRef(ctx, `Order ${str(i.order_no)} in the app`, `/orders/${encodeURIComponent(str(i.order_no))}`);
       const out = [];
       for (const r of rows) { const s = await sheetRef(ctx, "dispatch_fms", "FormResponses", r.row_no); const { row_no: _r, ...rest } = r; void _r; out.push({ ...rest, refs: s ? [page, s] : [page] }); }
-      return out;
+      const status = await q(`select client, status, status_by_hand, done_lines, lines from public.v_orders where order_no = $1 limit 5`, [str(i.order_no)]);
+      const dispatches = await q(`select dispatch_date::text, vehicle_no, transporter, lr_no, note from public.order_dispatches where order_no = $1 order by dispatch_date limit 20`, [str(i.order_no)]);
+      return { status, lines: out, dispatches };
     },
   },
   {

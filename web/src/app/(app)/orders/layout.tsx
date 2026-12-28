@@ -8,7 +8,7 @@ export default function OrdersLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <PageHeader
-        title="Orders and dispatch" help="Open means at least one order line has not been sent; Complete means every line has. Orders come from the order form (Dispatch FMS sheet), and can also be typed in under Add order. The vehicle register shows what left the yard."
+        title="Orders and dispatch" help="Open means at least one order line has not been sent; Complete means every line has. A status can also be chosen by hand, including Closed for an order with nothing more to send. Orders come from the order form (Dispatch FMS sheet), and can also be typed in under Add order. The vehicle register shows what left the yard."
         hint="Customer orders from your order form and Dispatch FMS sheet, which ones are still open, and the vehicle register. The sheet is copied in a few times a day and is never changed. Enter each order once: in the order form or under Add order."
       />
       <Suspense fallback={<Card><Skeleton rows={8} /></Card>}>

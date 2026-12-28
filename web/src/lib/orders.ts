@@ -33,6 +33,8 @@ export type OrderRow = {
   transporters: string | null; vehicles: string | null; has_testing: boolean | null;
   app_order_id: string | null; // set for an order typed into the app, null for one from the sheet
   order_key: string; // number and customer: the form gives some numbers to two customers
+  ticks_status: string; // what the sent ticks alone say: Open or Complete
+  status_by_hand: boolean; // status was chosen by someone, so it no longer follows the ticks
 };
 
 function orderWhere(p: OrderParams, withPeriod = true) {
@@ -47,6 +49,7 @@ export function ordersList(p: OrderParams): Promise<Page<OrderRow>> {
   const w = orderWhere(p);
   if (p.show === "open") w.and("status = 'Open'");
   if (p.show === "complete") w.and("status = 'Complete'");
+  if (p.show === "closed") w.and("status = 'Closed'");
   if (p.show === "late") w.and(`status = 'Open' and etd < ${w.p(todayIST())}::date`);
   return list<OrderRow>("v_orders", w, "entered_at desc nulls last, order_no_num desc nulls last, order_no desc", p, "lines");
 }
@@ -93,14 +96,30 @@ export async function orderFormOptions(): Promise<OrderFormOptions> {
   };
 }
 
-export type OrderFile = { id: string; order_key: string; kind: "po" | "invoice"; file_name: string; by: string | null; at: string };
+export type OrderFile = { id: string; order_key: string; kind: "po" | "invoice" | "dispatch" | "other"; dispatch_id: string | null; file_name: string; by: string | null; at: string };
 
-/** The POs and invoices attached to these orders, oldest first. */
+/** The files attached to these orders, oldest first. */
 export async function orderFiles(keys: string[]): Promise<OrderFile[]> {
   if (!keys.length) return [];
   return q<OrderFile>(
-    `select f.id, f.order_key, f.kind, f.file_name, s.full_name as by, to_char(f.created_at at time zone 'Asia/Kolkata', 'DD Mon YY') as at
+    `select f.id, f.order_key, f.kind, f.dispatch_id, f.file_name, s.full_name as by, to_char(f.created_at at time zone 'Asia/Kolkata', 'DD Mon YY') as at
        from public.order_files f left join public.staff s on s.id = f.created_by where f.order_key = any($1) order by f.created_at`, [keys]);
+}
+
+/** Who set this order's status by hand, and when. Nothing for an order that follows its ticks. */
+export async function orderStatusBy(key: string) {
+  const [r] = await q<{ full_name: string | null; at: string }>(
+    `select s.full_name, to_char(h.set_at at time zone 'Asia/Kolkata', 'DD Mon YY') as at from public.order_hand_status h left join public.staff s on s.id = h.set_by where h.order_key = $1`, [key]);
+  return r ?? null;
+}
+
+export type OrderDispatch = { id: string; dispatch_date: string; vehicle_no: string | null; transporter: string | null; lr_no: string | null; note: string | null; by: string | null };
+
+/** The dispatch details typed for an order, oldest first. */
+export async function orderDispatches(key: string): Promise<OrderDispatch[]> {
+  return q<OrderDispatch>(
+    `select d.id, d.dispatch_date::text as dispatch_date, d.vehicle_no, d.transporter, d.lr_no, d.note, s.full_name as by
+       from public.order_dispatches d left join public.staff s on s.id = d.created_by where d.order_key = $1 order by d.dispatch_date, d.created_at`, [key]);
 }
 
 export async function orderOverview(p: OrderParams) {

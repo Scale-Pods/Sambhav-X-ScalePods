@@ -10,7 +10,7 @@ const THINGS = {
   mill_po: "/mill-orders", mill_line: "/mill-orders", mill_invoice: "/mill-orders", weight: "/mill-orders",
   gst: "/gst", market_note: "/market",
   pay_payment: "/payments",
-  order_file: "/orders",
+  order_file: "/orders", order_dispatch: "/orders",
 } as const;
 
 export type Removable = keyof typeof THINGS;
