@@ -57,7 +57,7 @@ export async function summaryFormat(book: "WB1" | "WB2"): Promise<Fmt | null> {
     `select t.tab, t.thk::float8 thk, coalesce(sum(m.weight_kg) filter (where not ${sale}), 0) pur, coalesce(-sum(m.weight_kg) filter (where ${sale}), 0) sale_all, coalesce(sum(m.weight_kg), 0) bal, ${filters}
      from (select l.id, l.thickness_mm thk, l.stock_book_id, ${TAB_SQL} tab from public.lots l left join public.legacy_refs r on r.record_id = l.id and r.table_name = 'lots') t
        join public.stock_books b on b.id = t.stock_book_id and b.code = $1
-       left join public.stock_movements m on m.lot_id = t.id
+       left join public.v_movements m on m.lot_id = t.id
      where t.tab is not null group by t.tab, t.thk`, [book, ...starts, ...ends]);
 
   const grades = TABS[book];

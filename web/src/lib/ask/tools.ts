@@ -174,10 +174,10 @@ export const TOOLS: Tool[] = [
     name: "stock_movements",
     who: "all",
     description: "What went in and out of stock in a period, or in all time: receipts (bought), sales (sold), cuts, adjustments and counts, added up by kind, with a breakdown by grade, thickness or month and the latest individual movements. Optionally for one grade, thickness or kind. Use for 'what changed in stock this week', 'how much did we sell of grade X', 'what did we receive in October', 'sales by grade'. Give dates as YYYY-MM-DD (work them out from today's date).",
-    schema: { type: "object", properties: { from: DATE, to: DATE, grade: P, thickness_mm: N, kind: { type: "string", enum: ["receipt", "sale", "cut_out", "cut_in", "adjustment", "opening_count", "reversal"] }, group_by: { type: "string", enum: ["grade", "thickness", "month"], description: "how to split the breakdown; default grade" } } },
+    schema: { type: "object", properties: { from: DATE, to: DATE, grade: P, thickness_mm: N, kind: { type: "string", enum: ["receipt", "sale", "cut_out", "cut_in", "adjustment", "opening_count"] }, group_by: { type: "string", enum: ["grade", "thickness", "month"], description: "how to split the breakdown; default grade" } } },
     async run(i, ctx) {
       const args = [day(i.from), day(i.to), gradeWords(str(i.grade)), numv(i.thickness_mm), str(i.kind, 14) || null];
-      const base = `from public.stock_movements m join public.v_lots_current l on l.id = m.lot_id left join public.grades g on g.id = l.grade_id
+      const base = `from public.v_movements m join public.v_lots_current l on l.id = m.lot_id left join public.grades g on g.id = l.grade_id
          where ($1::date is null or m.movement_date >= $1::date) and ($2::date is null or m.movement_date <= $2::date)
            and (cardinality($3::text[]) = 0 or ${gradeHas("g.code", 3)}) and ($4::numeric is null or abs(l.thickness_mm - $4) <= 0.05) and ($5::text is null or m.movement_type::text = $5)`;
       const g = str(i.group_by, 10);

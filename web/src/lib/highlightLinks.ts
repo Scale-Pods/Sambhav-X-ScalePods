@@ -22,12 +22,12 @@ export async function postedLink(dispatchId: string): Promise<string | null> {
   return link(moves.map((m) => ({ seq: Number(m.seq), tone: "del" as const })), rec.map((r) => Number(r.lot_no)));
 }
 
-/** The sheet link for a posting just taken back: the reversals, in green (the stock came back). */
+/** The sheet link for a posting just taken back: its plates, in blue (the sale is no longer in the sheet view, the stock is back). */
 export async function unpostedLink(dispatchId: string): Promise<string | null> {
-  const moves = await q<{ seq: string }>(
-    `select m.seq::text from public.stock_movements m join public.dispatch_lines dl on dl.id = m.dispatch_line_id
-     where dl.dispatch_id = $1 and m.movement_type = 'reversal' order by m.seq`, [dispatchId]);
-  return link(moves.map((m) => ({ seq: Number(m.seq), tone: "add" as const })));
+  const back = await q<{ lot_no: string }>(
+    `select distinct l.lot_no::text from public.stock_movements m join public.dispatch_lines dl on dl.id = m.dispatch_line_id join public.lots l on l.id = m.lot_id
+     where dl.dispatch_id = $1 and m.movement_type = 'reversal'`, [dispatchId]);
+  return link([], back.map((r) => Number(r.lot_no)));
 }
 
 /** The sheet link for the plates a mill mail just added: their receipts, in green. */

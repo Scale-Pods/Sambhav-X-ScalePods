@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { lotDetail } from "@/lib/queries";
+import { canUploadDocs, currentStaff } from "@/lib/auth";
 import { date, kg, mm, num } from "@/lib/format";
 import { Badge, Card, Skeleton, td, th } from "@/components/ui";
 
@@ -17,13 +18,14 @@ export default function LotPage({ params }: { params: Promise<{ lot: string }> }
   );
 }
 
+const stamp = (v: string) => new Date(v).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const sev = { error: "error", warning: "warning", info: "info" } as const;
 
 async function Body({ params }: { params: Promise<{ lot: string }> }) {
   const { lot: raw } = await params;
   const lotNo = Number(raw);
   if (!Number.isInteger(lotNo)) notFound();
-  const d = await lotDetail(lotNo);
+  const [d, me] = await Promise.all([lotDetail(lotNo), currentStaff().catch(() => null)]);
   if (!d) notFound();
   const { lot, moves, issues, ref } = d;
   const left = num(lot.kg);
@@ -37,7 +39,10 @@ async function Body({ params }: { params: Promise<{ lot: string }> }) {
               <p className="text-[0.8rem] font-medium uppercase tracking-wide text-muted">{lot.grade}</p>
               <h1 className="mt-1 text-[1.9rem] font-semibold tracking-tight">{lot.plate_no ?? lot.heat_no}</h1>
               {lot.plate_no && lot.heat_no && <p className="text-muted">Heat number {lot.heat_no}</p>}
-              <Link href={`/sheets/stock/show?hl=l${lot.lot_no}`} className="mt-1 inline-block text-[0.85rem] font-medium text-brand hover:underline">Show in the stock sheet</Link>
+              <p className="mt-1 flex flex-wrap gap-x-4 text-[0.85rem] font-medium">
+                <Link href={`/sheets/stock/show?hl=l${lot.lot_no}`} className="text-brand hover:underline">Show in the stock sheet</Link>
+                {left > 0.5 && canUploadDocs(me?.role) && <Link href={`/plates/add?plate=${lot.lot_no}`} className="text-brand hover:underline">Enter a sale</Link>}
+              </p>
             </div>
             <div className="text-right">
               <p className="text-[0.8rem] font-medium uppercase tracking-wide text-muted">Left in stock</p>
@@ -58,15 +63,18 @@ async function Body({ params }: { params: Promise<{ lot: string }> }) {
         <Card title="History of this plate">
           <ol className="divide-y divide-line">
             {moves.map((m, i) => {
-              const out = num(m.weight_kg) < 0;
+              const out = num(m.weight_kg) < 0, gone = m.removed_at != null;
+              const what = m.movement_type === "adjustment" ? "Count adjustment" : m.movement_type === "opening_count" ? "Counted" : out ? "Sold" : "Received";
               return (
-                <li key={i} className="flex items-start gap-4 px-5 py-3.5">
+                <li key={i} className={"flex items-start gap-4 px-5 py-3.5" + (gone ? " opacity-60" : "")}>
                   <span className={"mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full " + (out ? "bg-accent" : "bg-brand")} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{out ? "Sold" : "Received"} <span className="text-muted">· {date(m.movement_date)}</span></p>
+                    <p className={"font-medium" + (gone ? " line-through" : "")}>{what} <span className="text-muted">· {date(m.movement_date)}</span></p>
                     {m.note && <p className="mt-0.5 break-words text-[0.85rem] text-muted">{m.note}</p>}
+                    {m.by_name && <p className="mt-0.5 text-[0.85rem]"><b className="font-semibold">{m.by_name}</b> <span className="text-muted">added this on {stamp(m.created_at)}</span></p>}
+                    {gone && <p className="mt-0.5 text-[0.85rem] font-medium text-bad">Removed by {m.removed_by ?? "-"} on {stamp(m.removed_at!)}</p>}
                   </div>
-                  <p className={"num shrink-0 text-right font-semibold " + (out ? "text-accent" : "text-brand-dark")}>{out ? "−" : "+"}{kg(Math.abs(num(m.weight_kg)))} kg</p>
+                  <p className={"num shrink-0 text-right font-semibold " + (gone ? "line-through " : "") + (out ? "text-accent" : "text-brand-dark")}>{out ? "−" : "+"}{kg(Math.abs(num(m.weight_kg)))} kg</p>
                 </li>
               );
             })}
@@ -80,7 +88,7 @@ async function Body({ params }: { params: Promise<{ lot: string }> }) {
             <CertRow label="Mill certificate" url={sheet.link || sheet.tc_link} name={sheet.link_name} />
             <CertRow label="Consignment certificate" url={sheet.con_link} name={sheet.con_link_name} />
             <div className="flex justify-between gap-4"><dt className="text-muted">Weight on sheet</dt><dd className="font-medium">{lot.invoice_weight_kg ? "typed" : "formula"}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Taken from</dt><dd className="text-right font-medium">{ref ? `sheet tab “${ref.source_tab}”, row ${ref.source_row}` : "-"}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Taken from</dt><dd className="text-right font-medium">{ref?.source_row ? `sheet tab “${ref.source_tab}”, row ${ref.source_row}` : moves.some((m) => m.by_hand) ? "typed in by hand" : "-"}</dd></div>
           </dl>
         </Card>
 

@@ -93,7 +93,8 @@ export function stockPicture(title: string, sections: Section[], opts: { today: 
           buy.forEach(([h], c) => { r[c] = v[h]; });
         }
         const notes: string[] = [];
-        if (b?.by) notes.push(`Added by ${b.by}, ${day(b.on)}`);
+        if (b?.remark) notes.push(b.remark);
+        if (b?.by) notes.push(`Added by ${b.by}, ${b.on}`);
         if (x) {
           tone(x.seq);
           const id = plates ? "PLATE NO" : "HEAT NO";
@@ -103,7 +104,7 @@ export function stockPicture(title: string, sections: Section[], opts: { today: 
           };
           sell.forEach(([h], c) => { r[S0 + c] = v[h]; });
           if (x.note) notes.push(x.note);
-          if (x.by) notes.push(`${x.adjustment ? "Corrected" : "Sold"} by ${x.by}, ${day(x.on)}`);
+          if (x.by) notes.push(`${x.adjustment ? "Corrected" : "Sold"} by ${x.by}, ${x.on}`);
         }
         if (notes.length) r[B0] = [notes.join(" · "), left];
         if (i === n - 1) {

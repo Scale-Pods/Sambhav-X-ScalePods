@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Download, ExternalLink, Search } from "lucide-react";
-import { canExport, currentStaff } from "@/lib/auth";
+import { ArrowLeft, Download, ExternalLink, Plus, Search } from "lucide-react";
+import { canExport, canUploadDocs, currentStaff } from "@/lib/auth";
 import { stockBookTabs, stockSheetTab } from "@/lib/stockSheet";
 import { stockPicture } from "@/lib/stockPicture";
 import { findRows, hiddenRows, pictureHtml, pictureWidth, type RowMark } from "@/lib/picture";
@@ -83,7 +83,7 @@ async function Body({ params, searchParams }: { params: P; searchParams: SP }) {
 
       {copy
         ? <Copy book={book} tab={tab} search={search} showAll={showAll} toggle={href({ rows: showAll ? undefined : "all" })} clear={href({ q: undefined })} at={copies.find((t) => t.tab === tab)?.checked_at} />
-        : <Live book={book} tab={tab} search={search} hlText={sp.hl} hideDone={sp.rows === "open"} toggle={href({ rows: sp.rows === "open" ? undefined : "open" })} clear={href({})} canDownload={canExport(me?.role)} />}
+        : <Live book={book} tab={tab} search={search} hlText={sp.hl} hideDone={sp.rows === "open"} toggle={href({ rows: sp.rows === "open" ? undefined : "open" })} clear={href({})} canDownload={canExport(me?.role)} canAdd={canUploadDocs(me?.role)} />}
     </div>
   );
 }
@@ -92,7 +92,7 @@ const line = "flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.84rem] text-mu
 const link = "font-semibold text-brand hover:underline";
 
 /** The app's own stock, laid out like the sheet: one line per plate, read straight across. */
-async function Live({ book, tab, search, hlText, hideDone, toggle, clear, canDownload }: { book: "WB1" | "WB2"; tab: string; search: string; hlText?: string; hideDone: boolean; toggle: string; clear: string; canDownload: boolean }) {
+async function Live({ book, tab, search, hlText, hideDone, toggle, clear, canDownload, canAdd }: { book: "WB1" | "WB2"; tab: string; search: string; hlText?: string; hideDone: boolean; toggle: string; clear: string; canDownload: boolean; canAdd: boolean }) {
   const data = await stockSheetTab(book, tab, search);
   const hl = parseHl(hlText);
   const { picture, marks, done } = stockPicture(tab, data.sections, { today: todayIST(), quarters: QUARTERS_OF(book), hl, hideDone });
@@ -107,7 +107,8 @@ async function Live({ book, tab, search, hlText, hideDone, toggle, clear, canDow
         <span>In stock <b className="num text-ink">{n0.format(data.totals.bal)} kg</b> · bought <b className="num text-ink">{n0.format(data.totals.pur)}</b> · sold <b className="num text-ink">{n0.format(data.totals.sale)}</b></span>
         <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: "#996633" }} /> Finished plates ({done}) <Link href={toggle} className={link}>{hideDone ? "Show" : "Hide"}</Link></span>
         {data.sections.length > 1 && <span className="flex flex-wrap gap-x-2">Go to {data.sections.map((s) => <a key={s.thk} href={`#t-${s.thk}`} className={link}>{s.thk} mm</a>)}</span>}
-        {canDownload && <span className="ml-auto flex gap-2"><a href={xl(false)} className={dl}><Download className="h-3.5 w-3.5" /> Excel, this tab</a><a href={xl(true)} className={dl}><Download className="h-3.5 w-3.5" /> Excel, whole book</a></span>}
+        {canAdd && <Link href={`/plates/add?${new URLSearchParams({ book, tab })}`} className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1 font-semibold text-white hover:bg-brand-dark"><Plus className="h-3.5 w-3.5" /> Add stock</Link>}
+        {canDownload && <span className={"flex gap-2" + (canAdd ? "" : " ml-auto")}><a href={xl(false)} className={dl}><Download className="h-3.5 w-3.5" /> Excel, this tab</a><a href={xl(true)} className={dl}><Download className="h-3.5 w-3.5" /> Excel, whole book</a></span>}
       </div>
       {data.sections.length === 0
         ? <Card><p className="px-5 py-10 text-muted">{search ? `Nothing in ${tab} matches “${search}”.` : "Nothing in this tab."}</p></Card>

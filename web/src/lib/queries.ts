@@ -4,7 +4,7 @@ import type { Filter } from "./filters";
 const BAL = `bal as (select lot_id, sum(weight_kg) kg, sum(pieces) pcs,
                      sum(weight_kg) filter (where weight_kg > 0) recv,
                      -sum(weight_kg) filter (where weight_kg < 0) sold
-              from public.stock_movements group by lot_id)`;
+              from public.v_movements group by lot_id)`;
 
 export async function bookTotals() {
   return q<{ book: string; name: string; lots: string; in_stock: string; recv: string; sold: string; kg: string }>(`
@@ -34,7 +34,7 @@ export async function reviewCounts() {
 export async function recentSales(limit = 8) {
   return q<{ movement_date: string; weight_kg: string; note: string; lot_no: string; grade: string; ident: string; book: string }>(
     `select m.movement_date, m.weight_kg, m.note, l.lot_no, g.code grade, coalesce(l.plate_no, l.heat_no) ident, b.code book
-    from public.stock_movements m join public.lots l on l.id = m.lot_id join public.grades g on g.id = l.grade_id
+    from public.v_movements m join public.lots l on l.id = m.lot_id join public.grades g on g.id = l.grade_id
          join public.stock_books b on b.id = l.stock_book_id
     where m.movement_type = 'sale' order by m.movement_date desc, m.seq desc limit $1`,
     [limit],
@@ -90,14 +90,18 @@ export async function lotDetail(lotNo: number) {
     select l.lot_no, b.code book, b.name book_name, g.code grade, l.grade_raw, l.thickness_mm thk, l.width_mm wid, l.length_mm len, l.heat_no, l.plate_no,
            l.receipt_date, l.pieces_received, l.invoice_weight_kg, l.theoretical_weight_kg, l.hsn_code, l.remarks, l.identity_status,
            bal.kg, bal.pcs, bal.recv, bal.sold, l.id
-    from public.lots l join public.grades g on g.id = l.grade_id join public.stock_books b on b.id = l.stock_book_id join bal on bal.lot_id = l.id
+    from public.lots l join public.grades g on g.id = l.grade_id join public.stock_books b on b.id = l.stock_book_id left join bal on bal.lot_id = l.id
     where l.lot_no = $1`,
     [lotNo],
   );
   if (!lot[0]) return null;
   const id = lot[0].id;
-  const moves = await q<{ movement_date: string; movement_type: string; weight_kg: string; pieces: string; note: string | null }>(
-    `select movement_date, movement_type::text, weight_kg, pieces, note from public.stock_movements where lot_id = $1 order by movement_date, seq`,
+  // every entry that was ever made on the plate: one that was taken back stays in the list, marked as removed, with who removed it
+  const moves = await q<{ id: string; movement_date: string; movement_type: string; weight_kg: string; pieces: string; note: string | null; by_hand: boolean; by_name: string | null; created_at: string; removed_by: string | null; removed_at: string | null }>(
+    `select m.id, m.movement_date, m.movement_type::text, m.weight_kg, m.pieces, m.note, m.by_hand, s.full_name by_name, m.created_at, rs.full_name removed_by, r.created_at removed_at
+       from public.stock_movements m left join public.staff s on s.id = m.created_by
+       left join public.stock_movements r on r.reverses_movement_id = m.id left join public.staff rs on rs.id = r.created_by
+      where m.lot_id = $1 and m.movement_type <> 'reversal' order by m.movement_date, m.seq`,
     [id],
   );
   const issues = await q<{ kind: string; severity: string; message: string; status: string }>(

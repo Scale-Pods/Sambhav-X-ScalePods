@@ -322,7 +322,7 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
            round(coalesce(-sum(m.weight_kg) filter (where m.movement_date >= $1::date - 90), 0)::numeric, 1)::float8 s90,
            round(coalesce(-sum(m.weight_kg) filter (where m.movement_date >= $1::date - 180), 0)::numeric, 1)::float8 s180,
            round(-sum(m.weight_kg)::numeric, 1)::float8 s365
-      from public.stock_movements m
+      from public.v_movements m
       join public.lots l on l.id = m.lot_id
       left join public.grades g on g.id = l.grade_id
      where m.movement_type::text = 'sale' and m.movement_date >= $1::date - 365 and m.movement_date <= $1::date
@@ -418,7 +418,7 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
        where not v.is_cancelled and v.deleted_at is null and v.voucher_type in ('Sales', 'Purchase')
          and v.voucher_date between $1::date and $2::date and ($3::text is null or en.code = $3)`, [b.from, b.to, co]);
     const [w] = await read<{ kg: number }>("weight sold", `
-      select coalesce(-sum(weight_kg), 0)::float8 kg from public.stock_movements where movement_type::text = 'sale' and movement_date between $1::date and $2::date`, [b.from, b.to]);
+      select coalesce(-sum(weight_kg), 0)::float8 kg from public.v_movements where movement_type::text = 'sale' and movement_date between $1::date and $2::date`, [b.from, b.to]);
     return {
       sales: n(s?.cnt) > 0 ? round(s?.amt) : null,
       gp: g?.sales != null && g?.pur != null && !sp && !cust ? round(n(g.sales) - n(g.pur)) : null,
@@ -576,7 +576,7 @@ export async function getForecastingSnapshot(partial?: Partial<ForecastFilter>):
 
   // ---------------------------------------------------------------- Parameter 9: what sold most, and who sold most
   const byGrade = await read<{ name: string; kg: number }>("sales by grade", `
-    select coalesce(g.code, l.grade_raw, 'UNASSIGNED') name, -sum(m.weight_kg)::float8 kg from public.stock_movements m
+    select coalesce(g.code, l.grade_raw, 'UNASSIGNED') name, -sum(m.weight_kg)::float8 kg from public.v_movements m
       join public.lots l on l.id = m.lot_id left join public.grades g on g.id = l.grade_id
      where m.movement_type::text = 'sale' and m.movement_date >= $1::date - 365 and m.movement_date <= $1::date group by 1 order by 2 desc limit 8`, [today]);
   const bySp = await read<{ name: string; sales: number; invoices: number }>("sales by person", `

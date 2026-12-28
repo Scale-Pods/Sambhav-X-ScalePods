@@ -54,8 +54,10 @@ order by sb.code, l.lot_no, l.id
 """
 MOVES_SQL = """
 select m.seq as "Seq", m.movement_date as "Date", m.movement_type as "Type", l.lot_no as "Plate / lot no", sb.code as "Book", g.code as "Grade",
-       m.pieces as "Pieces", m.weight_kg as "Weight (kg)", m.note as "Note", m.created_at as "Recorded", m.id as "Internal id"
+       m.pieces as "Pieces", m.weight_kg as "Weight (kg)", m.note as "Note", m.created_at as "Recorded",
+       case when m.by_hand then 'by hand' end as "Typed in", s.full_name as "Added by", m.id as "Internal id"
 from public.stock_movements m
+left join public.staff s on s.id = m.created_by
 left join public.lots l on l.id = m.lot_id
 left join public.stock_books sb on sb.id = l.stock_book_id
 left join public.grades g on g.id = l.grade_id

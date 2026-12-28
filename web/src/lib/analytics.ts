@@ -30,7 +30,7 @@ const LOTS = (s: Sql, f: Filter) => `
   lots_in as (select l.id, l.grade_id, l.thickness_mm, l.receipt_date, g.code grade
               from public.lots l join public.grades g on g.id = l.grade_id join public.stock_books b on b.id = l.stock_book_id
               where ${s.scope(f)}),
-  mv as (select m.lot_id, m.weight_kg, m.movement_date from public.stock_movements m join lots_in on lots_in.id = m.lot_id)`;
+  mv as (select m.lot_id, m.weight_kg, m.movement_date from public.v_movements m join lots_in on lots_in.id = m.lot_id)`;
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -144,7 +144,7 @@ export async function recentSales(f: Filter, limit = 8) {
   const s = new Sql();
   return q<{ movement_date: string; weight_kg: string; note: string; lot_no: string; grade: string; ident: string; book: string }>(`
     select m.movement_date, m.weight_kg, m.note, l.lot_no, g.code grade, coalesce(l.plate_no, l.heat_no) ident, b.code book
-    from public.stock_movements m join public.lots l on l.id = m.lot_id join public.grades g on g.id = l.grade_id
+    from public.v_movements m join public.lots l on l.id = m.lot_id join public.grades g on g.id = l.grade_id
          join public.stock_books b on b.id = l.stock_book_id
     where m.movement_type = 'sale' and ${s.scope(f)} and ${s.inRange("m.movement_date", f.from, f.to)}
     order by m.movement_date desc, m.seq desc limit ${limit}`, s.params);
@@ -203,7 +203,7 @@ export async function plates(pq: PlateQuery) {
   if (pq.f.from || pq.f.to) {
     w.push(pq.dateOn === "received"
       ? s.inRange("l.receipt_date", pq.f.from, pq.f.to)
-      : `exists (select 1 from public.stock_movements sm where sm.lot_id = l.id and sm.weight_kg < 0 and ${s.inRange("sm.movement_date", pq.f.from, pq.f.to)})`);
+      : `exists (select 1 from public.v_movements sm where sm.lot_id = l.id and sm.weight_kg < 0 and ${s.inRange("sm.movement_date", pq.f.from, pq.f.to)})`);
   }
   if (pq.status === "instock") w.push("bal.kg > 0.5");
   if (pq.status === "soldout") w.push("abs(bal.kg) <= 0.5");
@@ -218,7 +218,7 @@ export async function plates(pq: PlateQuery) {
     lot_no: string; book: string; grade: string; thk: string; wid: string; len: string; plate_no: string | null; heat_no: string | null;
     receipt_date: string; kg: string; pcs: string; total: string;
   }>(`
-    with bal as (select lot_id, sum(weight_kg) kg, sum(pieces) pcs from public.stock_movements group by lot_id)
+    with bal as (select lot_id, sum(weight_kg) kg, sum(pieces) pcs from public.v_movements group by lot_id)
     select l.lot_no, b.code book, g.code grade, l.thickness_mm thk, l.width_mm wid, l.length_mm len, l.plate_no, l.heat_no,
            l.receipt_date, bal.kg, bal.pcs, count(*) over () total
     from public.lots l join public.grades g on g.id = l.grade_id join public.stock_books b on b.id = l.stock_book_id join bal on bal.lot_id = l.id

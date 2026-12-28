@@ -11,13 +11,21 @@ const THINGS = {
   gst: "/gst", market_note: "/market",
   pay_payment: "/payments",
   order_file: "/orders", order_dispatch: "/orders",
+  stock_entry: "/plates",
 } as const;
 
 export type Removable = keyof typeof THINGS;
 
 export async function remove(kind: Removable, id: string): Promise<{ ok: boolean; error?: string; batch?: string }> {
   if (!(kind in THINGS) || typeof id !== "string" || !id || id.length > 400) return { ok: false, error: "Nothing to remove" };
+  if (kind === "stock_entry" && !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Nothing to remove" };
   try {
+    if (kind === "stock_entry") {
+      // the stock book is never deleted from: a correcting entry takes the wrong one back (migration 20261231170000)
+      const [r] = await call<{ id: string }>(`select public.remove_stock_entry($1::uuid) as id`, [id]);
+      revalidatePath("/", "layout");
+      return { ok: true, batch: "stock:" + r.id };
+    }
     const [row] = await call<{ batch: string }>(`select public.remove_with_undo($1, $2) as batch`, [kind, id]);
     revalidatePath(THINGS[kind], "layout");
     return { ok: true, batch: row.batch };
@@ -27,9 +35,10 @@ export async function remove(kind: Removable, id: string): Promise<{ ok: boolean
 }
 
 export async function undoRemove(batch: string): Promise<{ ok: boolean; error?: string }> {
-  if (!/^[0-9a-f-]{36}$/i.test(batch)) return { ok: false, error: "Nothing to undo" };
+  const stock = batch.startsWith("stock:"), id = stock ? batch.slice(6) : batch;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Nothing to undo" };
   try {
-    await call(`select public.undo_remove($1::uuid)`, [batch]);
+    await call(stock ? `select public.undo_stock_removal($1::uuid)` : `select public.undo_remove($1::uuid)`, [id]);
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (e) {

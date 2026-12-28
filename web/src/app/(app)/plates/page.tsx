@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { Download, Search } from "lucide-react";
+import { Download, Plus, Search } from "lucide-react";
 import { gradeOptions, plates } from "@/lib/analytics";
 import { readPlateQuery } from "@/lib/plateQuery";
-import { canExport, currentStaff } from "@/lib/auth";
+import { canExport, canUploadDocs, currentStaff } from "@/lib/auth";
 import { unitLabel, weight } from "@/lib/filters";
 import { date, mm, num } from "@/lib/format";
 import { Badge, Card, PageHeader, Skeleton, td, th, Th } from "@/components/ui";
@@ -69,6 +69,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
             { value: "thk_asc", label: "Thinnest first" }, { value: "thk_desc", label: "Thickest first" }, { value: "grade", label: "Grade A–Z" },
           ]} />
           <ParamSelect name="size" label="Rows" value={String(size)} options={[{ value: "25", label: "25" }, { value: "50", label: "50" }, { value: "100", label: "100" }]} />
+          {canUploadDocs(me?.role) && <Link href="/plates/add" className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-[0.85rem] font-semibold text-white hover:bg-brand-dark"><Plus className="h-4 w-4" /> Add stock</Link>}
           {admin && (
             <a href={exportHref} className="flex items-center gap-1.5 rounded-md border border-line bg-field px-3 py-1.5 text-[0.85rem] font-medium text-muted hover:text-ink">
               <Download className="h-4 w-4" /> CSV
