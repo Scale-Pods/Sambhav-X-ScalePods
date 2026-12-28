@@ -31,7 +31,7 @@ const PAGE_NEEDS: [string, Area[] | "admin"][] = [
   ["/mill-orders", ["mill"]], ["/orders", ["orders"]], ["/payments", ["money"]], ["/tally", ["tally"]], ["/gst", ["tally"]], ["/mail", ["mail"]],
   ["/market", ["market"]], ["/documents", ["documents"]], ["/drafts", ["documents"]], ["/library", ["documents"]], ["/digital-brain", ["assistant"]],
   ["/forecasting", ["stock", "orders", "money"]], // it is worked out from all three
-  ["/connectors", "admin"], ["/sheets", "admin"], ["/team", "admin"],
+  ["/connectors", "admin"], ["/sheets", "admin"], ["/team", "admin"], ["/activity", "admin"],
 ];
 
 /** May this person open this page? The home page and anything not listed are open to every login. */

@@ -4,6 +4,7 @@ import { has } from "@/lib/access";
 import { revalidatePath } from "next/cache";
 import { canExport, canUploadDocs, currentStaff } from "@/lib/auth";
 import { serviceQuery } from "@/lib/db";
+import { logActivity } from "@/lib/activity";
 import { RULES } from "@/lib/mail/tracker";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
@@ -44,6 +45,8 @@ export async function resolveClash(partyId: string, staffId: string): Promise<Re
      p as (update public.parties set owner_staff_id = $2::uuid, updated_at = now() where id = $1::uuid)
      update public.mail_threads set owner_staff_id = $2::uuid where party_id = $1::uuid`,
     [partyId, staffId, me.id]);
+  const [n] = await serviceQuery<{ party: string | null; name: string | null }>(`select (select name from public.parties where id = $1::uuid) party, (select full_name from public.staff where id = $2::uuid) name`, [partyId, staffId]);
+  await logActivity(me.id, "client_owner", "party_conflicts", { party: n?.party, name: n?.name });
   return done("Owner saved.");
 }
 
@@ -52,5 +55,6 @@ export async function saveRule(key: string, days: number): Promise<Result> {
   if (!me || !canExport(me.role)) return { ok: false, error: "Only the owner or an administrator may change the rules." };
   if (!RULES.some(([k]) => k === key) || !Number.isInteger(days) || days < 1 || days > 3650) return { ok: false, error: "Give a number of days between 1 and 3650." };
   await serviceQuery(`update public.mail_settings set value = $2 where key = $1`, [key, days]);
+  await logActivity(me.id, "mail_rule", "mail_settings", { rule: RULES.find(([k]) => k === key)?.[1] ?? key, note: `${days} days` });
   return done("Saved. Statuses change at the next daily run.");
 }

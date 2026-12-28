@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { canDecide, canExport, currentStaff } from "@/lib/auth";
 import { call, serviceQuery, userMessage } from "@/lib/db";
 import { syncAll } from "@/lib/mill/sync";
+import { logActivity } from "@/lib/activity";
 import { receivedLink } from "@/lib/highlightLinks";
 
 export type Result = { ok: true; message: string; show?: string } | { ok: false; error: string };
@@ -32,6 +33,8 @@ export async function disconnectMailbox(mailboxId: string): Promise<Result> {
   if (!me || !canExport(me.role)) return { ok: false, error: "Only the owner or an administrator may do this." };
   if (!UUID.test(mailboxId)) return { ok: false, error: "Bad id" };
   await serviceQuery(`delete from public.mailbox_tokens where mailbox_id = $1`, [mailboxId]);
+  const [box] = await serviceQuery<{ address: string }>(`select address from public.mailboxes where id = $1`, [mailboxId]);
+  await logActivity(me.id, "mailbox_disconnected", "mailboxes", { address: box?.address });
   revalidatePath("/mail/dispatch"); revalidatePath("/mail/inbox"); revalidatePath("/mail/mailboxes");
   return { ok: true, message: "Disconnected. You can also remove the app's access in your Google account." };
 }

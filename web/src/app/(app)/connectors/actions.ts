@@ -3,17 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { canExport, currentStaff } from "@/lib/auth";
 import { PRESETS } from "@/lib/connect/presets";
+import { logActivity } from "@/lib/activity";
 import { ready, refreshConnector, removeConnector, saveConnector, setEnabled, setLimit } from "@/lib/connect/store";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
 
 /** Owners and administrators only: a connected service spends the company's money. */
-async function guard<T extends Result>(run: () => Promise<T>): Promise<Result> {
+async function guard<T extends Result>(run: () => Promise<T>, record?: [string, Record<string, unknown>]): Promise<Result> {
   const me = await currentStaff().catch(() => null);
   if (!me || !canExport(me.role)) return { ok: false, error: "Only an owner or administrator can change connected services." };
   try {
     if (!(await ready())) return { ok: false, error: "The database tables for this have not been created yet." };
     const out = await run();
+    if (out.ok && record) await logActivity(me.id, record[0], "app_connectors", record[1]);
     revalidatePath("/connectors");
     return out;
   } catch (e) {
@@ -35,11 +37,11 @@ export async function connectPreset(presetId: string, key: string): Promise<Resu
     if (!p || badKey(k)) return { ok: false, error: "Paste the key exactly as the service shows it." };
     const n = await saveConnector({ id: p.id, name: p.name, url: p.url, header: p.header, prefix: p.prefix, key: k });
     return { ok: true, message: `Connected. ${n} functions are now available in Digital Brain.` };
-  });
+  }, ["connector_saved", { name: presetId }]);
 }
 
 export async function switchConnector(id: string, on: boolean): Promise<Result> {
-  return guard(async () => { await setEnabled(id, on); return { ok: true, message: on ? "Switched on." : "Switched off." }; });
+  return guard(async () => { await setEnabled(id, on); return { ok: true, message: on ? "Switched on." : "Switched off." }; }, ["connector_switched", { name: id, note: on ? "on" : "off" }]);
 }
 
 export async function limitConnector(id: string, n: number): Promise<Result> {
@@ -47,7 +49,7 @@ export async function limitConnector(id: string, n: number): Promise<Result> {
     if (!Number.isInteger(n) || n < 0 || n > 10000) return { ok: false, error: "Use a whole number from 0 to 10000." };
     await setLimit(id, n);
     return { ok: true, message: "Saved." };
-  });
+  }, ["connector_limit", { name: id, note: `${n} a day` }]);
 }
 
 export async function refreshFunctions(id: string): Promise<Result> {
@@ -55,5 +57,5 @@ export async function refreshFunctions(id: string): Promise<Result> {
 }
 
 export async function disconnect(id: string): Promise<Result> {
-  return guard(async () => { await removeConnector(id); return { ok: true, message: "Removed, along with its key." }; });
+  return guard(async () => { await removeConnector(id); return { ok: true, message: "Removed, along with its key." }; }, ["connector_removed", { name: id }]);
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { q, serviceQuery } from "./db";
+import { logActivity } from "./activity";
 import { todayIST } from "./filters";
 import { SOON_DAYS, type RemRow } from "./reminderMail";
 
@@ -94,5 +95,6 @@ export async function recordReminder(m: ReminderMeta, o: { mailboxId: string; to
       `insert into public.customer_contacts (party, to_emails, cc_emails, reply_subject, updated_by) values ($1,$2,$3,$4,$5)
        on conflict ((lower(btrim(party)))) do update set to_emails = excluded.to_emails, cc_emails = excluded.cc_emails, reply_subject = case when excluded.reply_subject <> '' then excluded.reply_subject else public.customer_contacts.reply_subject end, updated_by = excluded.updated_by, updated_at = now()`,
       [m.party, o.to, o.cc, re, o.staffId]);
+    await logActivity(o.staffId, "reminder_sent", "payment_reminders", { party: m.party, amount: m.total, note: `to ${o.to}` });
   } catch { /* the mail has gone; the memory can be missing until the tables exist */ }
 }

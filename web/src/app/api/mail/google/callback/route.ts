@@ -3,6 +3,7 @@ import { canExport, currentStaff } from "@/lib/auth";
 import { serviceQuery } from "@/lib/db";
 import { seal } from "@/lib/mail/crypto";
 import { exchangeCode, gmail } from "@/lib/mail/google";
+import { logActivity } from "@/lib/activity";
 
 /** Google sends the person back here with a one-time code. It is swapped for a refresh token, which is stored encrypted next to the mailbox. */
 export async function GET(req: NextRequest) {
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
        on conflict (mailbox_id) do update set token_enc = excluded.token_enc, connected_by = excluded.connected_by, connected_at = now(), last_error = null`,
       [box.id, seal(t.refresh_token), me.id]);
     await serviceQuery(`update public.mailboxes set active = true where id = $1`, [box.id]);
+    await logActivity(me.id, "mailbox_connected", "mailboxes", { address });
     return back(`connected=${encodeURIComponent(address)}`);
   } catch (e) {
     return back("error=" + encodeURIComponent(e instanceof Error ? e.message.slice(0, 200) : "The mailbox could not be connected."));

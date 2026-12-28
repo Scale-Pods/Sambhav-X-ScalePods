@@ -1,4 +1,4 @@
-import { BookOpenCheck, Factory, FileSpreadsheet, FileText, FolderArchive, Home, Landmark, Layers, ListChecks, Mail, Package, PackageSearch, Plug, ReceiptIndianRupee, ShieldAlert, Sparkles, Table2, Target, TrendingUp, Users } from "lucide-react";
+import { BookOpenCheck, Factory, FileSpreadsheet, FileText, History, FolderArchive, Home, Landmark, Layers, ListChecks, Mail, Package, PackageSearch, Plug, ReceiptIndianRupee, ShieldAlert, Sparkles, Table2, Target, TrendingUp, Users } from "lucide-react";
 import { canOpen } from "@/lib/access";
 import { currentStaff } from "@/lib/auth";
 import { NavLink } from "./NavLink";
@@ -11,7 +11,7 @@ const MENU = [
     ["/summary", "Summary", Table2], ["/plates", "Plates", Layers], ["/stock-check", "Stock check", PackageSearch], ["/mill-orders", "Mill orders", Factory], ["/library", "Dumping ground", FolderArchive]]],
   ["Business", [["/orders", "Orders & dispatch", Package], ["/mail", "Mail & leads", Mail], ["/payments", "Invoices & payments", ReceiptIndianRupee], ["/tally", "Tally", BookOpenCheck], ["/market", "Market", Target], ["/gst", "GST check", Landmark]]],
   ["Your sheets", [["/sheets", "Sheet view", FileSpreadsheet]]],
-  ["Control", [["/review", "Needs review", ShieldAlert], ["/documents", "Documents", FileText], ["/drafts", "Drafts", ListChecks], ["/team", "Staff & access", Users]]],
+  ["Control", [["/review", "Needs review", ShieldAlert], ["/documents", "Documents", FileText], ["/drafts", "Drafts", ListChecks], ["/team", "Staff & access", Users], ["/activity", "Activity", History]]],
 ] as const;
 
 /** The menu: each person sees only the parts their login includes. */
