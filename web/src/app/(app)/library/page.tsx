@@ -12,7 +12,7 @@ import { PayTable, type Col } from "@/components/PayList";
 import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 import { libraryList, type LibraryRow } from "@/lib/library/list";
-import { STORES, fileHref, type Store } from "@/lib/library/types";
+import { STORES, fileHref, gradeOf, type Store } from "@/lib/library/types";
 
 export const metadata = { title: "Dumping ground · Sambhav Stock" };
 
@@ -63,7 +63,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     ? [file,
        { label: "Certificate no.", cell: (r) => text(r.details.certificate_no), nowrap: false },
        { label: "Mill", cell: (r) => text(r.details.mill_name), nowrap: false },
-       { label: "Grade", cell: (r) => text(r.details.grade) || text(r.details.specification), nowrap: false },
+       { label: "Grade", cell: (r) => gradeOf(r.details), nowrap: false },
        { label: "Heat numbers", cell: (r) => <span title={text(r.details.heats)}>{short(text(r.details.heats), 90)}</span>, nowrap: false },
        { label: "Certificate date", cell: (r) => text(r.details.issue_date) },
        added, actions]

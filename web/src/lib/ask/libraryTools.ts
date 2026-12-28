@@ -1,6 +1,6 @@
 import "server-only";
 import { q } from "../db";
-import { fileHref } from "../library/types";
+import { fileHref, gradeOf } from "../library/types";
 import { words } from "../library/list";
 import { appRef, type ToolCtx } from "./refs";
 
@@ -36,7 +36,7 @@ export async function librarySearch(i: Record<string, unknown>, ctx: ToolCtx) {
     files: rows.map((r) => ({
       id: r.id, ref: appRef(ctx, r.file_name, fileHref(r.id)), file: r.file_name, store: r.store === "mtc" ? "mill test certificates" : "other files",
       title: r.title, about: r.summary?.slice(0, 280), added: r.added,
-      ...(r.store === "mtc" ? { certificate_no: r.details.certificate_no, mill: r.details.mill_name, grade: r.details.grade || r.details.specification, heat_numbers: list(r.details.heats, 12) } : {}),
+      ...(r.store === "mtc" ? { certificate_no: r.details.certificate_no, mill: r.details.mill_name, grade: gradeOf(r.details), heat_numbers: list(r.details.heats, 12) } : {}),
       ...(r.read_status === "read" ? {} : { note: "The AI has not read this file, so only its name is known." }),
     })),
     certificates_in_documents: reviewed.map((d) => ({ ref: appRef(ctx, `Certificate ${d.file}`, `/documents/${d.id}`), file: d.file, certificate_no: d.certificate_no, mill: d.mill, grade: d.grade })),

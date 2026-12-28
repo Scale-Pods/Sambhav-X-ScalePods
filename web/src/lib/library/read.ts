@@ -4,6 +4,7 @@ import { call, q } from "@/lib/db";
 import { supabaseServer } from "@/lib/supabase";
 import { pdfText, readCertificate, toBlocks } from "@/lib/docreader/engine";
 import { prepareFiles } from "@/lib/ask/files";
+import { gradeOf } from "./types";
 
 // The AI reads a file that has been put in the dumping ground, so that it can be found and asked about later. Nothing is posted anywhere:
 // what is read is kept with the file (migration 20261231130000).
@@ -87,7 +88,7 @@ export async function readLibraryFile(id: string): Promise<{ ok: true } | { ok: 
       const { read: m, checks, reads } = await readCertificate(blocks, note, own.slice(0, 7000));
       const heats = uniq(m.items.map((i) => i.heat_no)), plates = uniq(m.items.map((i) => i.plate_no));
       const thick = uniq(m.items.map((i) => i.thickness_mm));
-      const grade = m.grade || m.specification;
+      const grade = gradeOf(m);
       out = {
         title: ["MTC", m.certificate_no, m.mill_name, grade].filter(Boolean).join(" · "),
         summary: [
