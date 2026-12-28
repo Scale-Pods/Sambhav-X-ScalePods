@@ -6,7 +6,7 @@ export const SECTIONS = {
   stock: ["Stock", ["lots", "stock_movements", "count_sessions", "count_lines", "count_window_movements", "exceptions", "lot_costs"]],
   mill: ["Mill orders", ["mill_po_uploads", "mill_po_lines", "mill_invoices", "mill_receipts", "vehicle_weight_log"]],
   orders: ["Orders and dispatch", ["app_orders", "app_order_lines", "order_files", "order_dispatches", "order_hand_status", "orders", "dispatches"]],
-  money: ["Invoices and payments", ["pay_entries", "pay_payments", "pay_hidden", "payment_reminders", "customer_contacts", "bank_accounts", "sales_invoices", "sales_invoice_workflow", "purchase_invoices"]],
+  money: ["Invoices and payments", ["pay_entries", "pay_payments", "pay_edits", "pay_rows", "pay_mails", "pay_hidden", "payment_reminders", "customer_contacts", "bank_accounts", "sales_invoices", "sales_invoice_workflow", "purchase_invoices"]],
   documents: ["Documents", ["documents", "drafts", "library_files", "approval_requests"]],
   mail: ["Mail and leads", ["mailboxes", "mailbox_tokens", "mail_settings", "party_conflicts", "thread_classification", "parties", "quotations"]],
   market: ["Market", ["market_companies", "market_notes"]],
@@ -20,7 +20,7 @@ const THING: Record<string, string> = {
   lots: "plate", stock_movements: "stock entry", count_sessions: "physical count", count_lines: "count line", count_window_movements: "movement during a count", exceptions: "review item",
   mill_po_uploads: "mill PO", mill_po_lines: "mill PO line", mill_invoices: "mill invoice", mill_receipts: "mill dispatch mail", vehicle_weight_log: "vehicle weight",
   app_orders: "order", app_order_lines: "order item", order_files: "order file", order_dispatches: "dispatch entry", order_hand_status: "order status", orders: "order", dispatches: "challan",
-  pay_entries: "bill or expense", pay_payments: "payment", pay_hidden: "row", payment_reminders: "payment reminder", customer_contacts: "customer contact", bank_accounts: "bank account", sales_invoices: "sales invoice", sales_invoice_workflow: "invoice step", purchase_invoices: "purchase invoice",
+  pay_entries: "bill or expense", pay_payments: "payment", pay_edits: "payment sheet cell", pay_rows: "pending invoice", pay_mails: "payment from the mail", pay_hidden: "row", payment_reminders: "payment reminder", customer_contacts: "customer contact", bank_accounts: "bank account", sales_invoices: "sales invoice", sales_invoice_workflow: "invoice step", purchase_invoices: "purchase invoice",
   documents: "document", drafts: "draft", library_files: "filed document", approval_requests: "approval",
   mailboxes: "mailbox", mail_settings: "mail rule", party_conflicts: "client owner", thread_classification: "quotation result", parties: "client", quotations: "quotation",
   market_companies: "market company", market_notes: "market note", gst_return_files: "GST return", staff: "staff login", settings: "setting", alert_trigger_rules: "alert rule", sales_targets: "sales target", app_connectors: "connected service",
@@ -65,6 +65,7 @@ export function facts(e: Entry): string {
   if (s(d.pieces)) out.push(`${num(d.pieces)} pcs`);
   if (s(d.kg ?? d.received_kg)) out.push(`${num(d.kg ?? d.received_kg)} kg`);
   if (s(d.amount)) out.push(`₹${num(d.amount)}`);
+  if (e.table === "pay_edits") add(s(d.field).replace("_", " ") + ":", s(d.value) || "(emptied)");
   if (e.action === "order_status") add("now", (e.after?.status as string) || "Auto");
   if (e.action === "staff_changed") add("role", d.role);
   if (e.action === "archived" || e.action === "restored") { const thing = ARCHIVED[s(d.kind)]?.[1] ?? "row"; if (s(d.count)) out.push(plural(Number(d.count), thing)); }

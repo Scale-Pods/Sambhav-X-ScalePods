@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Badge, Card, Skeleton } from "@/components/ui";
-import { FilterShell } from "@/components/FilterBar";
-import { PayExtras } from "@/components/PayBar";
+import { FilterShell, ParamSelect } from "@/components/FilterBar";
+import { PayBar, PayExtras } from "@/components/PayBar";
 import { FileLink, ListFooter, PayTable, day, linker, type Col } from "@/components/PayList";
 import { PAGE_SIZE, expensesList, readPayParams, type ExpenseRow } from "@/lib/payments";
 import { rupeesShort, rupees2 } from "@/lib/money";
@@ -11,10 +12,12 @@ import { PayAdd } from "@/components/pay/PayAdd";
 import { ArchiveOne } from "@/components/archive/Buttons";
 import { Selection } from "@/components/archive/Selection";
 import { expenseItem } from "@/lib/archive/items";
+import { DoneCard } from "@/components/pay/Done";
 import { MarkPaid } from "@/components/pay/MarkPaid";
 import { Marked } from "@/components/pay/Marked";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 
+const SHOW = [{ value: "all", label: "All bills" }, { value: "open", label: "Still to pay" }, { value: "done", label: "Paid" }];
 type SP = Promise<Record<string, string | undefined>>;
 
 export default function ExpensesPage({ searchParams }: { searchParams: SP }) {
@@ -25,6 +28,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   await connection();
   const sp = await searchParams;
   const p = readPayParams(sp);
+  if (p.show === "done") return <><PayBar entity={p.entity ?? "all"} q={p.q} placeholder="Type, supplier, invoice">{null}</PayBar><div className="mb-4"><ParamSelect name="show" label="Show" value={p.show} options={SHOW} /></div><DoneCard p={p} sp={sp} side="exp" base="/payments/expenses" title="Paid expenses" /><Marked side="exp" title="Expenses marked paid here" /></>;
   const d = await expensesList(p);
   const me = await currentStaff();
   const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
@@ -48,6 +52,10 @@ async function Body({ searchParams }: { searchParams: SP }) {
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]} extra={<PayExtras entity={p.entity ?? "all"} q={p.q} placeholder="Type, supplier, invoice" />}>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <ParamSelect name="show" label="Show" value={p.show} options={SHOW} />
+        <Link href={`/payments/sheet?${new URLSearchParams({ co: p.entity === "SAI" ? "SAI" : "SPF", tab: "Exp" })}`} className="ml-auto text-[0.88rem] font-semibold text-brand hover:underline">Open as a sheet</Link>
+      </div>
       {edit && <PayAdd kind="expense" />}
       <Card title="Expenses">
         <Selection kind="expense" page={remove ? d.rows.map(expenseItem) : []} total={d.total} list="pay-expenses" noun="expenses">

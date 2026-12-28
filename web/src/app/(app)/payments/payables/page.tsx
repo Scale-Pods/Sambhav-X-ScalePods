@@ -14,6 +14,7 @@ import { PayAdd } from "@/components/pay/PayAdd";
 import { ArchiveOne } from "@/components/archive/Buttons";
 import { Selection } from "@/components/archive/Selection";
 import { payableItem } from "@/lib/archive/items";
+import { DoneCard, PendingOrDone } from "@/components/pay/Done";
 import { MarkPaid } from "@/components/pay/MarkPaid";
 import { Marked } from "@/components/pay/Marked";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
@@ -28,6 +29,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   await connection();
   const sp = await searchParams;
   const p = readPayParams(sp);
+  if (p.show === "done") return <><PayBar entity={p.entity ?? "all"} q={p.q} placeholder="Supplier, invoice, broker">{null}</PayBar><PendingOrDone base="/payments/payables" sp={sp} done sheet="M Pur" /><DoneCard p={p} sp={sp} side="out" base="/payments/payables" title="Paid bills" /><Marked side="out" title="Payments to suppliers marked here" /></>;
   const d = await payablesList(p);
   const [me, banks] = await Promise.all([currentStaff(), accountsOf(d.rows.map((r) => r.vendor))]);
   const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
@@ -41,7 +43,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
     { key: "purchased_for", label: "Bought for", cell: (r) => r.purchased_for },
     { key: "broker", label: "Broker", cell: (r) => r.broker },
     { key: "amount", kind: "number", label: "Invoice amount", right: true, cell: (r) => rupees2(r.amount) },
-    { key: "advance", kind: "number", label: "Advance", right: true, cell: (r) => (Number(r.advance) ? rupees2(r.advance) : "") },
+    { key: "paid", kind: "number", label: "Advance", right: true, cell: (r) => (Number(r.paid) ? rupees2(r.paid) : "") },
     { key: "tds", kind: "number", label: "TDS", right: true, cell: (r) => (Number(r.tds) ? rupees2(r.tds) : "") },
     { key: "pending", kind: "number", label: "To pay", right: true, cell: (r) => <span className="font-semibold">{rupees2(r.pending)}</span> },
     { key: "overdue_days", kind: "number", label: "Late", right: true, cell: (r) => (Number(r.overdue_days) > 0 && Number(r.pending) > 0 ? <span className={Number(r.overdue_days) > 30 ? "font-semibold text-bad" : "text-warn"}>{r.overdue_days} d</span> : "") },
@@ -59,8 +61,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <PayBar entity={p.entity ?? "all"} q={p.q} placeholder="Supplier, invoice, broker">
-        <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "Everything" }, { value: "open", label: "Still to pay" }, { value: "overdue", label: "Past the due date" }]} />
+        <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "All pending" }, { value: "overdue", label: "Past the due date" }]} />
       </PayBar>
+      <PendingOrDone base="/payments/payables" sp={sp} done={false} sheet="M Pur" />
       {edit && <PayAdd kind="purchase" />}
       <Card title="Creditors: who we owe">
         <Selection kind="payable" page={remove ? d.rows.map(payableItem) : []} total={d.total} list="pay-payables" noun="rows">

@@ -52,8 +52,8 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: python tools/import/stock_refresh.py --commit
-      - name: Stock sheets as they look
-        # The colours, widths and notes of the two stock sheets, for the exact copy in the app. A problem here must not stop the backup below.
+      - name: Stock and payment sheets as they look
+        # The colours, widths and notes of the two stock and the two payment sheets, for the exact copy in the app. A problem here must not stop the backup below.
         if: ${{ !cancelled() }}
         continue-on-error: true
         env:

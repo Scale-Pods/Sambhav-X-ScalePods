@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Minus, Plus } from "lucide-react";
 
 const KEY = "sheet-zoom", MIN = 0.5, MAX = 1.5;
 const clamp = (z: number) => Math.min(MAX, Math.max(MIN, Math.round(z * 100) / 100));
 
-/** The sheet on its white paper: it scrolls inside its own box, and can be made smaller or larger like Ctrl − and Ctrl + in Google Sheets. The size is remembered on this device; "Fit" shows every column at once. */
-export function Paper({ html, width }: { html: string; width: number }) {
+/** The sheet on its white paper: it scrolls inside its own box, and can be made smaller or larger like Ctrl − and Ctrl + in Google Sheets. The size is remembered on this device; "Fit" shows every column at once. The sheet is a picture (html) or a grid that can be typed into (children). */
+export function Paper({ html, width, children }: { html?: string; width: number; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const [chosen, setChosen] = useState<number | "fit" | null>(null); // null = nothing chosen yet
@@ -45,7 +45,7 @@ export function Paper({ html, width }: { html: string; width: number }) {
         <button type="button" onClick={() => pick("fit")} aria-pressed={zoom === fit} className={"rounded-md border px-2.5 py-1 font-medium " + (zoom === fit ? "border-brand text-brand" : "border-line hover:text-ink")}>Fit all columns</button>
       </div>
       <div ref={box} className="max-h-[max(22rem,calc(100dvh-15rem))] overflow-auto bg-white">
-        <div style={{ zoom }} dangerouslySetInnerHTML={{ __html: html }} />
+        {html === undefined ? <div style={{ zoom }}>{children}</div> : <div style={{ zoom }} dangerouslySetInnerHTML={{ __html: html }} />}
       </div>
     </div>
   );

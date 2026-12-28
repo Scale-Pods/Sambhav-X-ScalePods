@@ -26,7 +26,7 @@ export async function withRetry<T>(fn: () => Promise<T>, mailbox = ""): Promise<
 }
 
 const tokens = new Map<string, { token: string; until: number }>();
-async function tokenFor(mailboxId: string): Promise<string> {
+export async function tokenFor(mailboxId: string): Promise<string> {
   const hit = tokens.get(mailboxId);
   if (hit && hit.until > Date.now()) return hit.token;
   const [row] = await serviceQuery<{ token_enc: string }>(`select token_enc from public.mailbox_tokens where mailbox_id = $1`, [mailboxId]);

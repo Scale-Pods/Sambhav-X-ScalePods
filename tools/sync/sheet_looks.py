@@ -1,7 +1,7 @@
-"""The stock sheets as they look: copies the colours, column widths, merged titles, hidden rows, notes and links of every tab into public.sheet_looks,
+"""The stock and payment sheets as they look: copies the colours, column widths, merged titles, hidden rows, notes and links of every tab into public.sheet_looks,
 so the app can show an exact copy of the sheet. Read-only on the sheets: nothing is ever written to them.
 
-  python tools/sync/sheet_looks.py             copy every tab of the stock sheets
+  python tools/sync/sheet_looks.py             copy every tab of these sheets
   python tools/sync/sheet_looks.py --out DIR   write the pictures to files instead of the database (to look at them first)
 
 A tab is fetched on its own (the whole workbook in one answer is over 100 MB), four at a time. A tab that did not change is not written again.
@@ -24,7 +24,7 @@ import os  # noqa: E402
 
 import sheets_sync  # noqa: E402
 
-KEYS = ("wb1_stock_ims", "wb2_stock_spf_rs")
+KEYS = ("wb1_stock_ims", "wb2_stock_spf_rs", "spf_payment_better", "sai_payment_better")
 API = "https://sheets.googleapis.com/v4/spreadsheets/"
 FIELDS = ("sheets(properties(gridProperties(frozenRowCount)),merges,data(columnMetadata(pixelSize,hiddenByUser),rowMetadata(hiddenByUser,hiddenByFilter),"
           "rowData(values(formattedValue,hyperlink,note,effectiveFormat(backgroundColor,horizontalAlignment,borders(bottom(style)),"

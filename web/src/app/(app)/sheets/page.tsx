@@ -9,8 +9,8 @@ import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "-";
 
-// the two stock sheets open as an exact copy, with their colours
-const COPY_OF: Record<string, string> = { wb1_stock_ims: "/sheets/stock/WB1?view=copy", wb2_stock_spf_rs: "/sheets/stock/WB2?view=copy" };
+// the stock and payment sheets open with their colours
+const COPY_OF: Record<string, string> = { wb1_stock_ims: "/sheets/stock/WB1?view=copy", wb2_stock_spf_rs: "/sheets/stock/WB2?view=copy", spf_payment_better: "/payments/sheet?co=SPF", sai_payment_better: "/payments/sheet?co=SAI" };
 
 export default function SheetsPage() {
   return (

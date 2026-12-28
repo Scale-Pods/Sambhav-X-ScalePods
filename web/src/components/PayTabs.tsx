@@ -5,7 +5,7 @@ import { MoreMenu } from "./archive/MoreMenu";
 import { usePathname, useSearchParams } from "next/navigation";
 
 const TABS: [string, string][] = [
-  ["/payments", "Overview"], ["/payments/sales", "Sales invoices"], ["/payments/purchases", "Purchase invoices"], ["/payments/expenses", "Expenses"],
+  ["/payments", "Overview"], ["/payments/sheet", "Sheet view"], ["/payments/sales", "Sales invoices"], ["/payments/purchases", "Purchase invoices"], ["/payments/expenses", "Expenses"],
   ["/payments/receivables", "Debtors"], ["/payments/reminders", "Reminders"], ["/payments/payables", "Creditors"], ["/payments/other", "Other payments"], ["/payments/bank", "Bank details"],
 ];
 const KEEP = ["entity", "p", "from", "to"];

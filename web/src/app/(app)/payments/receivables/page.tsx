@@ -12,6 +12,7 @@ import { PayAdd } from "@/components/pay/PayAdd";
 import { ArchiveOne } from "@/components/archive/Buttons";
 import { Selection } from "@/components/archive/Selection";
 import { receivableItem } from "@/lib/archive/items";
+import { DoneCard, PendingOrDone } from "@/components/pay/Done";
 import { MarkPaid } from "@/components/pay/MarkPaid";
 import { Marked } from "@/components/pay/Marked";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
@@ -26,6 +27,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   await connection(); // "late" depends on today's date
   const sp = await searchParams;
   const p = readPayParams(sp);
+  if (p.show === "done") return <><PayBar entity={p.entity ?? "all"} q={p.q} placeholder="Customer, invoice, PO, salesperson">{null}</PayBar><PendingOrDone base="/payments/receivables" sp={sp} done sheet="M Sale" /><DoneCard p={p} sp={sp} side="in" base="/payments/receivables" title="Paid invoices" /><Marked side="in" title="Money marked received here" /></>;
   const d = await receivablesList(p);
   const me = await currentStaff();
   const edit = canUploadDocs(me?.role), remove = canDecide(me?.role);
@@ -53,8 +55,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <PayBar entity={p.entity ?? "all"} q={p.q} placeholder="Customer, invoice, PO, salesperson">
-        <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "Everything" }, { value: "open", label: "Still owed" }, { value: "overdue", label: "Past the due date" }, { value: "blocked", label: "Blocked" }]} />
+        <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "All pending" }, { value: "overdue", label: "Past the due date" }, { value: "blocked", label: "Blocked" }]} />
       </PayBar>
+      <PendingOrDone base="/payments/receivables" sp={sp} done={false} sheet="M Sale" />
       {edit && <PayAdd kind="sales" />}
       <Card title="Debtors: who owes us">
         <Selection kind="receivable" page={remove ? d.rows.map(receivableItem) : []} total={d.total} list="pay-receivables" noun="rows">

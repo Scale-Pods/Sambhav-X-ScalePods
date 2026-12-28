@@ -78,24 +78,32 @@ export function purchasesList(p: PayParams) {
 export type ExpenseRow = { entity: string; row_no: number; category: string | null; invoice_no: string | null; invoice_date: string | null; vendor: string | null; amount: string | null; tds: string | null; checked_by: string | null; file_url: string | null; app_id: string | null; ref: string; doc_key: string; due_key: string; paid: string | null };
 export function expensesList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.range("coalesce(invoice_date, entered_at::date)", p.f); w.search(p.q, ["category", "vendor", "invoice_no"]);
+  if (p.show === "open") w.and("due_key in (select d.due_key from public.v_exp_due d where d.pending >= 0.5)");
   return list<ExpenseRow>("v_expenses", w, "coalesce(invoice_date, entered_at::date) desc nulls last, row_no desc", p, "amount");
 }
 
 export type ReceivableRow = { entity: string; row_no: number; kind: string | null; salesperson: string | null; po_no: string | null; invoice_no: string | null; invoice_date: string | null; credit_days: string | null; due_date: string | null; party: string | null; amount: string | null; received: string | null; pending: string | null; overdue_days: string | null; app_id: string | null; ref: string; doc_key: string; due_key: string };
 export function receivablesList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.search(p.q, ["party", "invoice_no", "po_no", "salesperson"]);
-  if (p.show === "overdue") w.and("overdue_days > 0 and pending > 0");
+  if (p.show !== "every") w.and("pending >= 0.5"); // paid invoices stand under Done
+  if (p.show === "overdue") w.and("overdue_days > 0");
   if (p.show === "blocked") w.and("kind = 'Blocked'");
-  if (p.show === "open") w.and("pending > 0");
   return list<ReceivableRow>("v_receivables", w, "pending desc nulls last", p, "pending");
 }
 
-export type PayableRow = { entity: string; row_no: number; checked: boolean; invoice_no: string | null; invoice_date: string | null; file_url: string | null; buyer: string | null; purchased_for: string | null; credit_days: string | null; due_date: string | null; broker: string | null; vendor: string | null; amount: string | null; advance: string | null; tds: string | null; pending: string | null; remark: string | null; overdue_days: string | null; app_id: string | null; ref: string; doc_key: string; due_key: string };
+export type PayableRow = { entity: string; row_no: number; checked: boolean; invoice_no: string | null; invoice_date: string | null; file_url: string | null; buyer: string | null; purchased_for: string | null; credit_days: string | null; due_date: string | null; broker: string | null; vendor: string | null; amount: string | null; advance: string | null; tds: string | null; pending: string | null; remark: string | null; overdue_days: string | null; app_id: string | null; ref: string; doc_key: string; due_key: string; /** the advance with what was marked paid here */ paid: string | null };
 export function payablesList(p: PayParams) {
   const w = new W(); w.entity(p.entity); w.search(p.q, ["vendor", "invoice_no", "broker", "purchased_for"]);
-  if (p.show === "overdue") w.and("overdue_days > 0 and pending > 0");
-  if (p.show === "open") w.and("pending > 0");
+  if (p.show !== "every") w.and("pending >= 0.5");
+  if (p.show === "overdue") w.and("overdue_days > 0");
   return list<PayableRow>("v_payables", w, "pending desc nulls last", p, "pending");
+}
+
+/** What is paid (v_pay_done): marked in the app, or taken off the Payment Better sheet by the team. */
+export type DoneRow = { side: string; entity: string; kind: string | null; person: string | null; po_no: string | null; invoice_no: string | null; invoice_date: string | null; party: string | null; amount: string | null; received: string | null; category: string | null; file_url: string | null; done_on: string | null; how: "app" | "sheet" | "form"; done_by: string | null; last_pending: string | null; due_key: string; row_id: string | null };
+export function doneList(p: PayParams, side: "in" | "out" | "exp") {
+  const w = new W(); w.and(`side = ${w.p(side)}`); w.entity(p.entity); w.search(p.q, ["party", "invoice_no", "po_no", "person", "category"]);
+  return list<DoneRow>("v_pay_done", w, "done_on desc nulls last, invoice_date desc nulls last", { ...p, cf: undefined, valuesFor: undefined }, "amount");
 }
 
 export type GpayRow = { row_no: number; entered_at: string | null; description: string | null; for_whom: string | null; amount: string | null; paid_by: string | null; file_url: string | null; app_id: string | null; ref: string };
