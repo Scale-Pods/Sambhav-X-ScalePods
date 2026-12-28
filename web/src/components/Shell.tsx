@@ -36,10 +36,6 @@ export function Shell({ children }: { children: ReactNode }) {
       <Suspense fallback={null}><NavProgress /></Suspense>
       <SidebarShell logo={<Logo variant="dark" priority />}>
         {menu}
-        <div className="mt-4 group-data-[rail=true]/side:hidden border-l-2 border-accent bg-white/[0.04] px-3 py-2.5 text-[0.78rem] leading-snug text-steel-ink">
-          <p className="font-semibold text-white">Practice data</p>
-          <p className="mt-0.5 text-steel-muted">Loaded from your WB1 and WB2 sheets. Nothing here changes your sheets.</p>
-        </div>
         {legal}
       </SidebarShell>
 

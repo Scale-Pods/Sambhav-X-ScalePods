@@ -1,6 +1,7 @@
 // Turns one Gmail API message (format=full) into the row the mail tables hold. Ported from the n8n "Email fetching flow" / "Live mail" Code node.
 // No server-only imports here, so scripts/check-mail-parse.ts can run it.
 
+import { OUR_ADDRESSES, OUR_DOMAINS, isOurs } from "./ours";
 import type { Message, Part } from "./google";
 
 const MAX_BODY_CHARS = 30_000;
@@ -62,12 +63,7 @@ function walk(p: Part, out: Walked): Walked {
 }
 
 // Our side: the firm's domains and the addresses of ours that are on Gmail.
-export const OUR_DOMAINS = ["sambhavpipes.com", "scalepods.co", "scalepods.tech"];
-export const OUR_ADDRESSES = ["sambhavpipes@gmail.com", "saisteelengg@gmail.com", "operations.spf@gmail.com"];
-export const isOurs = (address: string | null | undefined) => {
-  const a = (address ?? "").toLowerCase();
-  return OUR_ADDRESSES.includes(a) || OUR_DOMAINS.includes(a.split("@")[1] ?? "");
-};
+export { OUR_ADDRESSES, OUR_DOMAINS, isOurs };
 /** Words we use to turn an enquiry down. Such a conversation is not one to chase. */
 export const DECLINE = /unable to (provide (you )?(with )?a? ?quot|quote|supply)/i;
 

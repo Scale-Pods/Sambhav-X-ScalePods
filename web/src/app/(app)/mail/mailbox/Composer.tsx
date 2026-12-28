@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bold, Italic, Link2, List, ListOrdered, Loader2, Minus, Paperclip, PenSquare, Send, Sparkles, Trash2, Underline, Undo2, X } from "lucide-react";
+import { Bold, Italic, Link2, List, ListOrdered, Loader2, Maximize2, Minimize2, Minus, Paperclip, PenSquare, Send, Sparkles, Trash2, Underline, Undo2, X } from "lucide-react";
 import { COMPOSE_EVENT, openCompose, type ComposeInit } from "@/lib/mail/compose";
 
 const MAX_BYTES = 3_500_000;
@@ -37,6 +37,7 @@ export function ComposeHost({ canSend }: { canSend: boolean }) {
   const router = useRouter();
   const [init, setInit] = useState<ComposeInit | null>(null);
   const [small, setSmall] = useState(false);
+  const [large, setLarge] = useState(false); // a wider and taller window: a reminder with its table of invoices opens so
   const [to, setTo] = useState(""); const [cc, setCc] = useState(""); const [bcc, setBcc] = useState(""); const [subject, setSubject] = useState("");
   const [showCc, setShowCc] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -60,7 +61,7 @@ export function ComposeHost({ canSend }: { canSend: boolean }) {
       if (init && dirty && !window.confirm("Replace the mail you are writing?")) return;
       pending.current = d.html;
       setAi(""); setAiMsg(null); setUndo(null); setHasText(false);
-      setInit(d); setTo(d.to); setCc(d.cc); setBcc(d.bcc); setSubject(d.subject); setShowCc(Boolean(d.cc || d.bcc)); setFiles([]); setDraftId(d.draftId); setMsg(null); setSmall(false); setDirty(false);
+      setInit(d); setTo(d.to); setCc(d.cc); setBcc(d.bcc); setSubject(d.subject); setShowCc(Boolean(d.cc || d.bcc)); setFiles([]); setDraftId(d.draftId); setMsg(null); setSmall(false); setLarge(Boolean(d.reminder)); setDirty(false);
     };
     window.addEventListener(COMPOSE_EVENT, on);
     return () => window.removeEventListener(COMPOSE_EVENT, on);
@@ -165,10 +166,11 @@ export function ComposeHost({ canSend }: { canSend: boolean }) {
 
   if (!init) return null;
   return (
-    <div className="fixed bottom-0 right-3 z-[60] flex w-[min(36rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-t-xl border border-line bg-card shadow-2xl" role="dialog" aria-label={init.title}>
+    <div className={"fixed bottom-0 right-3 z-[60] flex flex-col " + (large && !small ? "w-[min(62rem,calc(100vw-1.5rem))]" : "w-[min(36rem,calc(100vw-1.5rem))]") + " overflow-hidden rounded-t-xl border border-line bg-card shadow-2xl"} role="dialog" aria-label={init.title}>
       <div className="flex items-center gap-1 bg-steel px-3 py-2 text-steel-ink">
         <button type="button" onClick={() => setSmall((s) => !s)} className="flex-1 truncate text-left text-[0.9rem] font-semibold">{subject.trim() ? `${init.title}: ${subject}` : init.title}</button>
         <button type="button" onClick={() => setSmall((s) => !s)} className="rounded p-1 hover:bg-white/10" aria-label="Minimise"><Minus className="h-4 w-4" /></button>
+        {!small && <button type="button" onClick={() => setLarge(!large)} className="hidden rounded p-1 hover:bg-white/10 sm:block" aria-label={large ? "Smaller window" : "Larger window"} title={large ? "Smaller window" : "Larger window"}>{large ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>}
         <button type="button" onClick={close} className="rounded p-1 hover:bg-white/10" aria-label="Close"><X className="h-4 w-4" /></button>
       </div>
       {!small && (
@@ -181,7 +183,7 @@ export function ComposeHost({ canSend }: { canSend: boolean }) {
           {showCc && <><input value={cc} onChange={(e) => { setCc(e.target.value); setDirty(true); }} placeholder="Cc" aria-label="Cc" className={box} autoComplete="off" /><input value={bcc} onChange={(e) => { setBcc(e.target.value); setDirty(true); }} placeholder="Bcc" aria-label="Bcc" className={box} autoComplete="off" /></>}
           <input value={subject} onChange={(e) => { setSubject(e.target.value); setDirty(true); }} placeholder="Subject" aria-label="Subject" className={box} autoComplete="off" />
           <div ref={editor} contentEditable suppressContentEditableWarning onInput={() => { setDirty(true); syncText(); }} role="textbox" aria-multiline="true" aria-label="Message"
-            className="max-h-[48vh] min-h-[16rem] overflow-y-auto bg-white px-3 py-2 text-[0.92rem] leading-relaxed text-[#1a2530] outline-none [&_a]:text-[#0a76ad] [&_blockquote]:border-l [&_blockquote]:pl-2 [&_p]:mb-2 [&_ol]:ml-5 [&_ol]:list-decimal [&_ul]:ml-5 [&_ul]:list-disc" />
+            className={(large ? "h-[52vh] " : "max-h-[48vh] min-h-[16rem] ") + "overflow-y-auto bg-white px-3 py-2 text-[0.92rem] leading-relaxed text-[#1a2530] outline-none [&_a]:text-[#0a76ad] [&_blockquote]:border-l [&_blockquote]:pl-2 [&_p]:mb-2 [&_ol]:ml-5 [&_ol]:list-decimal [&_ul]:ml-5 [&_ul]:list-disc"} />
           <div className="space-y-1.5 border-t border-line px-3 py-2">
             <div className="flex items-center gap-2 rounded-full bg-surface px-3 py-1.5">
               {aiBusy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand" /> : <Sparkles className="h-4 w-4 shrink-0 text-brand" />}

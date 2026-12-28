@@ -2,21 +2,25 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, Forward, Inbox, Loader2, MailOpen, MailPlus, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Trash2, Undo2, X } from "lucide-react";
+import { Archive, BellRing, Forward, Inbox, Loader2, MailOpen, MailPlus, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Trash2, Undo2, X } from "lucide-react";
 import { buildInit, draftInit, openCompose, type CtxMsg } from "@/lib/mail/compose";
+import type { MailClue } from "@/lib/mail/remind";
 import { threadAction, type ThreadAction } from "./actions";
+import { RemindPanel } from "./RemindPanel";
 
-const btn = "inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-[0.82rem] font-medium hover:bg-surface disabled:opacity-50";
+const btn = "inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[0.82rem] font-medium hover:bg-surface disabled:opacity-50";
 
-/** The buttons above a conversation: write (reply, reply to all, forward, edit the draft) and organise (star, mark unread, archive, trash, spam). */
-export function MailActions({ mb, address, threadId, last, draft, draftId, starred, unread, inInbox, trashed, spam, writable }: {
+/** The buttons above a conversation: write (reply, reply to all, forward, a payment reminder, edit the draft) and organise (star, mark unread, archive, trash, spam). They stay in view while a long conversation is scrolled (not on a phone, where they take several rows). */
+export function MailActions({ mb, address, threadId, last, draft, draftId, starred, unread, inInbox, trashed, spam, writable, remind }: {
   mb: string; address: string; threadId: string; last: CtxMsg | null; draft: CtxMsg | null; draftId: string | null;
   starred: boolean; unread: boolean; inInbox: boolean; trashed: boolean; spam: boolean; writable: boolean;
+  remind: MailClue | null; // what the conversation says about its customer; null when this login may not see what customers owe
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   const done = useRef(false);
+  const [reminding, setReminding] = useState(false);
   const [sum, setSum] = useState<{ text?: string; error?: string; busy?: boolean } | null>(null);
   async function summarise() {
     setSum({ busy: true });
@@ -47,8 +51,8 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
   const summariseBtn = <button type="button" disabled={sum?.busy} className={btn} onClick={() => void summarise()}><Sparkles className="h-4 w-4 text-brand" />Summarise</button>;
   if (!writable) return <div className="space-y-1.5"><div>{summariseBtn}</div>{summaryBox}<p className="rounded-md bg-warn-soft px-3 py-1.5 text-[0.82rem] text-warn">Replying, sending and organising are off: this mailbox is connected read-only, or your login may only read mail. An administrator can connect the mailbox again from the Mailboxes tab to allow them.</p></div>;
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <>
+      <div className="-mx-4 flex flex-wrap items-center gap-1 border-b border-line bg-card px-4 py-2.5 sm:sticky sm:top-[4.4rem] sm:z-[5] sm:-mx-5 sm:px-5 group-data-[layout=split]/mail:xl:top-0">
         {last && <>
           <button type="button" className={btn} onClick={() => openCompose(buildInit("reply", mb, address, last, threadId))}><Reply className="h-4 w-4" />Reply</button>
           <button type="button" className={btn} onClick={() => openCompose(buildInit("replyall", mb, address, last, threadId))}><ReplyAll className="h-4 w-4" />Reply all</button>
@@ -56,11 +60,12 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
           <button type="button" className={btn} title="The AI writes a reply for you to check" onClick={() => { const ins = window.prompt("What should the reply say? Leave empty to let the AI suggest one."); if (ins !== null) openCompose({ ...buildInit("reply", mb, address, last, threadId), assist: ins.trim() }); }}><Sparkles className="h-4 w-4 text-brand" />Reply with AI</button>
         </>}
         {summariseBtn}
+        {last && remind && <button type="button" className={btn + (reminding ? " border-brand text-brand" : "")} aria-expanded={reminding} onClick={() => setReminding(!reminding)} title="Send this customer their overdue invoices, in this conversation"><BellRing className="h-4 w-4 text-brand" />Payment reminder</button>}
         {draft && draftId && <button type="button" className={btn + " border-brand text-brand"} onClick={() => openCompose(draftInit(mb, address, draft, threadId, draftId))}><MailPlus className="h-4 w-4" />Edit draft</button>}
         <span className="mx-1 h-5 w-px bg-line" />
         <button type="button" disabled={busy} className={btn} onClick={() => act(starred ? "unstar" : "star")} title={starred ? "Remove the star" : "Star"}><Star className={"h-4 w-4 " + (starred ? "fill-warn text-warn" : "")} /></button>
         <button type="button" disabled={busy} className={btn} onClick={() => act(unread ? "read" : "unread")} title={unread ? "Mark as read" : "Mark as unread"}><MailOpen className="h-4 w-4" /></button>
-        {inInbox ? <button type="button" disabled={busy} className={btn} onClick={() => act("archive")} title="Archive"><Archive className="h-4 w-4" />Archive</button>
+        {inInbox ? <button type="button" disabled={busy} className={btn} onClick={() => act("archive")} title="Archive" aria-label="Archive"><Archive className="h-4 w-4" /></button>
           : !trashed && !spam && <button type="button" disabled={busy} className={btn} onClick={() => act("inbox")} title="Move to the Inbox"><Inbox className="h-4 w-4" />Move to Inbox</button>}
         {trashed ? <button type="button" disabled={busy} className={btn} onClick={() => act("untrash")}><Undo2 className="h-4 w-4" />Restore from Trash</button>
           : <button type="button" disabled={busy} className={btn} onClick={() => { if (window.confirm("Move this conversation to Trash? It stays there for 30 days.")) act("trash"); }} title="Move to Trash"><Trash2 className="h-4 w-4" /></button>}
@@ -68,7 +73,8 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
           : <button type="button" disabled={busy} className={btn} onClick={() => { if (window.confirm("Report this conversation as spam?")) act("spam"); }} title="Report spam"><ShieldAlert className="h-4 w-4" /></button>}
       </div>
       {err && <p className="text-[0.82rem] text-bad">{err}</p>}
+      {reminding && last && remind && <RemindPanel clue={remind} reply={() => buildInit("replyall", mb, address, last, threadId)} onClose={() => setReminding(false)} />}
       {summaryBox}
-    </div>
+    </>
   );
 }

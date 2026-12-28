@@ -11,6 +11,7 @@ import { dispatchContext, receiptOfMail } from "@/lib/mill/view";
 import { GmailLogo } from "@/components/GmailLogo";
 import { ReceiptCard } from "../dispatch/ReceiptCard";
 import { InboxShell, type RailItem } from "./InboxShell";
+import { BACK, ROW } from "./look";
 
 export const metadata = { title: "Inbox · Sambhav Stock" };
 type SP = Promise<Record<string, string | undefined>>;
@@ -125,13 +126,13 @@ async function Body({ searchParams }: { searchParams: SP }) {
             <li key={it.key}>
               <Link href={href({ m: it.key })} className={"flex gap-3 px-4 py-2.5 hover:bg-surface/70 " + (on ? "bg-brand-soft/60" : unread ? "bg-card" : "bg-surface/40")}>
                 <Avatar name={it.from_name ?? it.from_addr} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className={"truncate text-[0.9rem] " + (unread ? "font-bold" : "font-medium text-muted")}>{it.from_name ?? it.from_addr ?? "(unknown)"}</span>
-                    <span className={"shrink-0 text-[0.78rem] " + (unread ? "font-bold text-ink" : "text-muted")}>{short(it.at)}</span>
+                <span className={ROW.box}>
+                  <span className={ROW.top}>
+                    <span className={ROW.who + (unread ? "font-bold" : "font-medium text-muted")}>{it.from_name ?? it.from_addr ?? "(unknown)"}</span>
+                    <span className={ROW.at + (unread ? "font-bold text-ink" : "text-muted")}>{short(it.at)}</span>
                   </span>
-                  <span className={"block truncate text-[0.88rem] " + (unread ? "font-semibold" : "")}>{it.subject ?? "(no subject)"}</span>
-                  <span className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[0.82rem] text-muted">{it.preview ?? ""}</span><StatusChip it={it} /></span>
+                  <span className={"block " + ROW.subject + (unread ? "font-semibold" : "")}>{it.subject ?? "(no subject)"}</span>
+                  <span className={"flex items-center gap-2 " + ROW.rest}><span className="min-w-0 flex-1 truncate text-[0.82rem] text-muted">{it.preview ?? ""}</span><StatusChip it={it} /></span>
                 </span>
               </Link>
             </li>
@@ -150,8 +151,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
 
 function Header({ subject, chips, name, addr, to, at, back }: { subject: string; chips: React.ReactNode; name: string | null; addr: string | null; to: string | null; at: string | null; back: string }) {
   return (
-    <header className="space-y-3 border-b border-line pb-4">
-      <Link href={back} className="inline-flex items-center gap-1 text-[0.85rem] text-muted hover:text-ink xl:hidden"><ArrowLeft className="h-4 w-4" /> Back to the list</Link>
+    <header className="space-y-3 border-b border-line pb-4 pt-4">
+      <Link href={back} className={BACK}><ArrowLeft className="h-4 w-4" /> Back to the list</Link>
       <div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-xl font-semibold leading-snug">{subject}</h2>{chips}</div>
       <div className="flex items-start gap-3">
         <Avatar name={name ?? addr} size="h-10 w-10" />

@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, ExternalLink, FileText, Paperclip, Search, Star } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, FileText, Paperclip, Search, Star } from "lucide-react";
 import { Card } from "@/components/ui";
 import { GmailLogo } from "@/components/GmailLogo";
 import { canDecide, canUploadDocs } from "@/lib/auth";
 import type { CtxMsg } from "@/lib/mail/compose";
 import { LABELS, canWrite, draftOfThread, getThread, isLabelKey, listThreads, liveMailboxes, unreadCounts, PER_PAGE, type Addr, type LabelKey, type MailMessage, type MailThread, type ThreadRow } from "@/lib/mail/live";
 import { InboxShell, type RailItem } from "../inbox/InboxShell";
+import { BACK, ROW } from "../inbox/look";
 import { ComposeButton, ComposeHost } from "./Composer";
 import { LiveMailboxSelect } from "./LiveMailboxSelect";
 import { MailActions } from "./MailActions";
 import { MessageBody } from "./MessageBody";
+import { ThreadMessages, type ThreadItem } from "./ThreadMessages";
 
 const IST = "Asia/Kolkata";
 const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: IST }).format(d);
@@ -30,12 +32,18 @@ const Avatar = ({ name, big }: { name: string; big?: boolean }) => <span classNa
 const who = (a: Addr) => (a.name && a.name !== a.addr ? `${a.name}` : a.addr);
 const people = (l: Addr[]) => l.map((a) => (a.name && a.name !== a.addr ? `${a.name} <${a.addr}>` : a.addr)).join(", ");
 
+/** The first words of a mail, for its one-line form: its own words only, not the earlier mails copied under it. */
+function opening(m: MailMessage): string {
+  const t = m.text ?? (m.html ?? "").slice(0, 60_000).replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&#39;|&rsquo;/gi, "'").replace(/&quot;/gi, '"').replace(/&amp;/gi, "&");
+  return t.split(/\bOn .{5,120}\bwrote:|-{4,} ?(?:Original|Forwarded) message|\bFrom: .{3,120}\bSent:/i)[0].replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
 type SP = Record<string, string | undefined>;
 
 /** The Mailbox page: a connected Gmail mailbox read live, laid out like Gmail (labels, conversations, the reading pane). */
 const ctx = (m: MailMessage): CtxMsg => ({ id: m.id, from: m.from, replyTo: m.replyTo, to: m.to, cc: m.cc, at: m.at, subject: m.subject, html: m.html, text: m.text, messageId: m.messageId, references: m.references, attachments: m.attachments.length });
 
-export async function MailboxView({ sp, admin, role, path = "/mail/mailbox" }: { sp: SP; admin: boolean; role?: string; path?: string }) {
+export async function MailboxView({ sp, admin, role, money = false, path = "/mail/mailbox" }: { sp: SP; admin: boolean; role?: string; money?: boolean; path?: string }) {
   const boxes = await liveMailboxes();
   if (boxes.length === 0) {
     return (
@@ -113,13 +121,13 @@ export async function MailboxView({ sp, admin, role, path = "/mail/mailbox" }: {
             <li key={r.id}>
               <Link href={href({ t: r.id })} className={"flex gap-3 px-4 py-2.5 hover:bg-surface/70 " + (on ? "bg-brand-soft/60" : r.unread ? "bg-card" : "bg-surface/40")}>
                 <Avatar name={r.last.name || r.last.addr} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className={"truncate text-[0.9rem] " + (r.unread ? "font-bold" : "font-medium text-muted")}>{r.who}{r.count > 1 && <span className="ml-1 text-[0.78rem] font-normal text-muted">{r.count}</span>}</span>
-                    <span className={"shrink-0 text-[0.78rem] " + (r.unread ? "font-bold text-ink" : "text-muted")}>{short(r.at)}</span>
+                <span className={ROW.box}>
+                  <span className={ROW.top}>
+                    <span className={ROW.who + (r.unread ? "font-bold" : "font-medium text-muted")}>{r.who}{r.count > 1 && <span className="ml-1 text-[0.78rem] font-normal text-muted">{r.count}</span>}</span>
+                    <span className={ROW.at + (r.unread ? "font-bold text-ink" : "text-muted")}>{short(r.at)}</span>
                   </span>
-                  <span className={"flex items-center gap-1 truncate text-[0.88rem] " + (r.unread ? "font-semibold" : "")}>{r.starred && <Star className="h-3.5 w-3.5 shrink-0 fill-warn text-warn" />}<span className="truncate">{r.subject}</span></span>
-                  <span className="block truncate text-[0.82rem] text-muted">{r.snippet}</span>
+                  <span className={"flex items-center gap-1 " + ROW.subject + (r.unread ? "font-semibold" : "")}>{r.starred && <Star className="h-3.5 w-3.5 shrink-0 fill-warn text-warn" />}<span className="truncate">{r.subject}</span></span>
+                  <span className={"block truncate text-[0.82rem] text-muted " + ROW.rest}>{r.snippet}</span>
                 </span>
               </Link>
             </li>
@@ -130,49 +138,70 @@ export async function MailboxView({ sp, admin, role, path = "/mail/mailbox" }: {
     </div>
   );
 
-  const reader = thread ? (
-    <article className="space-y-4">
-      <header className="space-y-2 border-b border-line pb-3">
-        <Link href={href({ t: null })} className="inline-flex items-center gap-1 text-[0.85rem] text-muted hover:text-ink xl:hidden"><ArrowLeft className="h-4 w-4" /> Back to the list</Link>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-xl font-semibold leading-snug">{thread.subject}</h2>
-          <a href={gmailLink(thread.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[0.85rem] font-medium hover:bg-surface"><ExternalLink className="h-4 w-4" />Open in Gmail</a>
+  // the conversations before and after this one, in the order of the list
+  const at = rows.findIndex((r) => r.id === sel);
+  const step = (r: ThreadRow | undefined, label: string, icon: React.ReactNode) => r
+    ? <Link href={href({ t: r.id })} aria-label={label} title={`${label}: ${r.subject}`} className="rounded-full p-1.5 text-muted hover:bg-surface hover:text-ink">{icon}</Link>
+    : <span className="p-1.5 text-muted opacity-30">{icon}</span>;
+  const remind = thread && money ? { subjects: [...new Set([thread.subject, ...msgs.map((m) => m.subject)])], files: msgs.flatMap((m) => m.attachments.map((x) => x.name)), people: [...new Set(msgs.flatMap((m) => [m.from, ...m.to, ...m.cc].map((x) => x.addr)))] } : null;
+
+  const mails: ThreadItem[] = msgs.map((m, i) => ({
+    id: m.id, name: who(m.from), avatar: <Avatar name={m.from.name || m.from.addr} />, snippet: opening(m), at: short(m.at), files: m.attachments.length, draft: m.isDraft,
+    open: i === msgs.length - 1 || m.labels.includes("UNREAD"),
+    head: (
+      <div className="flex items-start gap-3">
+        <Avatar name={m.from.name || m.from.addr} big />
+        <div className="min-w-0 flex-1 text-[0.88rem]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <p className="min-w-0 break-words">{m.isDraft && <span className="mr-1.5 rounded bg-warn-soft px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase text-warn">Draft</span>}<span className="font-bold">{who(m.from)}</span>{m.from.name && m.from.name !== m.from.addr ? <span className="text-muted"> &lt;{m.from.addr}&gt;</span> : null}</p>
+            <p className="text-[0.8rem] text-muted">{full(m.at)}</p>
+          </div>
+          <p className="truncate text-muted" title={people(m.to)}>to {m.to.length ? m.to.map(who).join(", ") : "—"}</p>
+          {m.cc.length > 0 && <p className="truncate text-muted" title={people(m.cc)}>cc {m.cc.map(who).join(", ")}</p>}
         </div>
-        <MailActions mb={box.id} address={box.address} threadId={thread.id} last={lastMsg ? ctx(lastMsg) : null} draft={draftMsg ? ctx(draftMsg) : null} draftId={draftId}
-          starred={flag("STARRED")} unread={flag("UNREAD")} inInbox={flag("INBOX")} trashed={flag("TRASH")} spam={flag("SPAM")} writable={writable} />
-        <p className="flex items-center gap-1.5 text-[0.8rem] text-muted"><GmailLogo className="h-3 w-auto" />{box.address} · {thread.messages.length + thread.hidden} {thread.messages.length + thread.hidden === 1 ? "message" : "messages"}</p>
+      </div>
+    ),
+    body: (
+      <>
+        <MessageBody html={m.html} text={m.text} trim={i > 0} />
+        {m.attachments.length > 0 && (
+          <ul className="flex flex-wrap gap-2 border-t border-line pt-3">
+            {m.attachments.map((a, k) => {
+              const url = `/api/mail/attachment?${new URLSearchParams({ mb: box.id, m: m.id, a: a.attachmentId, name: a.name, mime: a.mime, view: "1" })}`;
+              return (
+                <li key={k} className="max-w-full">
+                  <a href={url} target="_blank" rel="noreferrer" title={a.name} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[0.82rem] hover:border-brand sm:max-w-md">
+                    {/pdf|image/i.test(a.mime) ? <FileText className="h-4 w-4 shrink-0 text-bad" /> : <Paperclip className="h-4 w-4 shrink-0 text-muted" />}<span className="truncate">{a.name}</span><span className="shrink-0 text-muted">{size(a.size)}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </>
+    ),
+  }));
+
+  const reader = thread ? (
+    <article className="space-y-3">
+      <header className="space-y-1.5 pt-3">
+        <div className="flex items-center justify-between gap-3">
+          <Link href={href({ t: null })} className={BACK}><ArrowLeft className="h-4 w-4" /> Back to the list</Link>
+          <span className="ml-auto flex items-center gap-1">
+            {at >= 0 && step(rows[at - 1], "Newer", <ChevronLeft className="h-5 w-5" />)}
+            {at >= 0 && step(rows[at + 1], "Older", <ChevronRight className="h-5 w-5" />)}
+            <a href={gmailLink(thread.id)} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3 py-1.5 text-[0.82rem] font-medium hover:bg-surface"><ExternalLink className="h-4 w-4" />Open in Gmail</a>
+          </span>
+        </div>
+        <h2 className="break-words font-display text-xl font-semibold leading-snug">{thread.subject}</h2>
+        <p className="flex flex-wrap items-center gap-1.5 text-[0.8rem] text-muted"><GmailLogo className="h-3 w-auto" />{box.address} · {thread.messages.length + thread.hidden} {thread.messages.length + thread.hidden === 1 ? "message" : "messages"}</p>
         {thread.hidden > 0 && <p className="text-[0.82rem] text-muted">The latest {thread.messages.length} are shown. The {thread.hidden} earlier ones are in Gmail: use “Open in Gmail”.</p>}
       </header>
-      {thread.messages.map((m) => (
-        <section key={m.id} className="space-y-3 rounded-lg border border-line p-4">
-          <div className="flex items-start gap-3">
-            <Avatar name={m.from.name || m.from.addr} big />
-            <div className="min-w-0 flex-1 text-[0.88rem]">
-              <p className="truncate">{m.isDraft && <span className="mr-1.5 rounded bg-warn-soft px-1.5 py-0.5 text-[0.7rem] font-semibold uppercase text-warn">Draft</span>}<span className="font-bold">{who(m.from)}</span>{m.from.name && m.from.name !== m.from.addr ? <span className="text-muted"> &lt;{m.from.addr}&gt;</span> : null}</p>
-              <p className="truncate text-muted" title={people(m.to)}>to {m.to.length ? m.to.map(who).join(", ") : "—"}</p>
-              {m.cc.length > 0 && <p className="truncate text-muted" title={people(m.cc)}>cc {m.cc.map(who).join(", ")}</p>}
-            </div>
-            <p className="shrink-0 text-[0.8rem] text-muted">{full(m.at)}</p>
-          </div>
-          <MessageBody html={m.html} text={m.text} />
-          {m.attachments.length > 0 && (
-            <ul className="flex flex-wrap gap-2 border-t border-line pt-3">
-              {m.attachments.map((a, i) => {
-                const url = `/api/mail/attachment?${new URLSearchParams({ mb: box.id, m: m.id, a: a.attachmentId, name: a.name, mime: a.mime, view: "1" })}`;
-                return (
-                  <li key={i}>
-                    <a href={url} target="_blank" rel="noreferrer" className="inline-flex max-w-xs items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[0.82rem] hover:border-brand">
-                      {/pdf|image/i.test(a.mime) ? <FileText className="h-4 w-4 shrink-0 text-bad" /> : <Paperclip className="h-4 w-4 shrink-0 text-muted" />}<span className="truncate">{a.name}</span><span className="shrink-0 text-muted">{size(a.size)}</span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      ))}
+      <MailActions key={thread.id} mb={box.id} address={box.address} threadId={thread.id} last={lastMsg ? ctx(lastMsg) : null} draft={draftMsg ? ctx(draftMsg) : null} draftId={draftId}
+        starred={flag("STARRED")} unread={flag("UNREAD")} inInbox={flag("INBOX")} trashed={flag("TRASH")} spam={flag("SPAM")} writable={writable} remind={remind} />
+      <ThreadMessages key={`m-${thread.id}`} items={mails} />
     </article>
-  ) : sel && !error ? <p className="text-[0.92rem] text-muted">That conversation could not be opened.</p> : null;
+  ) : sel && !error ? <div className="space-y-2 pt-4"><Link href={href({ t: null })} className={BACK}><ArrowLeft className="h-4 w-4" /> Back to the list</Link><p className="text-[0.92rem] text-muted">That conversation could not be opened.</p></div> : null;
 
   return (
     <>
