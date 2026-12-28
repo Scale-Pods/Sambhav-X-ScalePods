@@ -5,7 +5,7 @@ import { listConnectors } from "../connect/store";
 import { asText, toolsFor, type Scope } from "./tools";
 import { RefBook, citeRefs, type RefView } from "./refs";
 import { defaultModel, modelByKey, type ModelDef } from "./models";
-import { openSession, type ToolDef } from "./providers";
+import { openSession, providerReady, type ToolDef } from "./providers";
 import { answerSoFar } from "./answerSoFar";
 
 export { answerSoFar };
@@ -120,14 +120,23 @@ export const DEFAULT_FILE_QUESTION = "Read the attached file and tell me what it
 /** Where the person is when they ask from AI mode: the page and its filters ("this plate", "these invoices" mean what that page shows). */
 export type PageCtx = { path: string; title: string; params: Record<string, string> };
 
-export type AskInput = { mode?: "quick"; page?: PageCtx; files?: AskFile[]; project?: { name: string; instructions: string }; question: string; history: { role: "user" | "assistant"; content: string }[]; role: string; model: ModelKey; scope: Scope; chatId: string | null };
+export type AskInput = { mode?: "quick"; page?: PageCtx; files?: AskFile[]; project?: { name: string; instructions: string }; question: string; history: { role: "user" | "assistant"; content: string }[]; role: string; model: ModelKey; scope: Scope; chatId: string | null; standIn?: boolean };
 
 /** What the tokens cost on this model, in dollars: input not served from the provider's cache, cached input, and output (thinking included). */
 export const cost = (m: ModelDef, inTok: number, cachedTok: number, outTok: number) => ((inTok - cachedTok) * m.in + cachedTok * (m.cached ?? m.in) + outTok * m.out) / 1e6;
 
+// When OpenAI refuses (no credits, a usage limit, a model taken away, the service down), Claude answers instead in Auto and AI mode. A model that has
+// just refused is not asked again for ten minutes, so people are not kept waiting on it. A model picked by hand is never swapped.
+const CHEAP = new Set(["gpt-5-nano", "gpt-6-luna", "gpt-5-mini"]);
+const claudeFor = (key: string) => (CHEAP.has(key) ? "claude-haiku-5-5" : "claude-sonnet-5-5");
+const REFUSED = /no credits|insufficient_quota|exceeded your current quota|rate limit|billing|deprecated|does not exist|model_not_found|api key|authentication|incorrect|\b(401|403|429|500|502|503|529)\b|overloaded|server error|timed? ?out/i;
+const refusedUntil = new Map<string, number>();
+
 export async function runAsk(input: AskInput, emit: (e: AskEvent) => void): Promise<Answer | null> {
   const t0 = Date.now();
-  const m = modelByKey(input.model) ?? defaultModel();
+  const asked = modelByKey(input.model) ?? defaultModel();
+  const covered = input.standIn === true && asked.provider === "openai" && providerReady("anthropic");
+  const m = covered && (refusedUntil.get(asked.key) ?? 0) > Date.now() ? (modelByKey(claudeFor(asked.key)) ?? asked) : asked;
   let inTok = 0, cachedTok = 0, outTok = 0;
   const used: Answer["used"] = [];
   const spent = () => cost(m, inTok, cachedTok, outTok);
@@ -202,6 +211,12 @@ export async function runAsk(input: AskInput, emit: (e: AskEvent) => void): Prom
     const msg = e instanceof Error ? e.message : "failed";
     console.error(`[ask] ${m.key} failed: ${msg.slice(0, 300)}`);
     await log(null, msg);
+    // not after a connected service has been used: asking again could make it do the same thing twice
+    if (covered && m === asked && REFUSED.test(msg) && !used.some((u) => u.name === "connector_use")) {
+      refusedUntil.set(asked.key, Date.now() + 10 * 60_000);
+      emit({ type: "reset" });
+      return runAsk({ ...input, model: claudeFor(asked.key), standIn: false }, emit);
+    }
     emit({ type: "error", error: /api key|authentication|401|incorrect/i.test(msg) ? `The ${m.provider === "openai" ? "OpenAI" : "Anthropic"} key for ${m.name} is missing or not accepted. Choose another model or ask the administrator.` : "The question could not be answered right now. Please try again." });
     return null;
   }

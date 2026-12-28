@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
             for (;;) {
               const mayRetry = pick !== null && tier < pick.max && !upgraded;
               const held: AskEvent[] = []; // an error is only shown if no retry follows
-              res = await runAsk({ mode: quick ? "quick" : undefined, page, files, project: project ?? undefined, question, history, role: me.role, model: key, scope, chatId: finalChat }, (e) => { if (e.type === "done") return; if (mayRetry && e.type === "error") held.push(e); else send(e); });
+              res = await runAsk({ mode: quick ? "quick" : undefined, page, files, project: project ?? undefined, question, history, role: me.role, model: key, scope, chatId: finalChat, standIn: auto || quick }, (e) => { if (e.type === "done") return; if (mayRetry && e.type === "error") held.push(e); else send(e); });
               if (mayRetry && struggled(res, files.length > 0)) {
                 const next = modelForTier((tier + 1) as Tier, providerReady);
                 if (next && next.key !== key) { earlier += res?.usd ?? 0; tier += 1; key = next.key; upgraded = true; send({ type: "reset" }); send({ type: "status", text: "Taking a closer look" }); continue; }
@@ -132,7 +132,8 @@ export async function POST(req: NextRequest) {
             }
             if (res) {
               const usd = res.usd + earlier;
-              const auto_ = pick ? { tier, picked: pick.tier, upgraded, reasons: pick.reasons } : undefined;
+              const stoodIn = modelByKey(key)?.provider === "openai" && modelByKey(res.model)?.provider === "anthropic";
+              const auto_ = pick ? { tier, picked: pick.tier, upgraded, reasons: stoodIn ? [...pick.reasons, "OpenAI would not answer, so Claude did"] : pick.reasons } : undefined;
               const meta = { sources: res.sources, refs: res.refs, follow_ups: res.follow_ups, confidence: res.confidence, used: res.used.map((u) => ({ name: u.name, rows: u.rows })), usd, model: res.model, ...(auto_ ? { auto: auto_ } : {}) };
               const saved = await call<{ id: string }>(`select public.ask_add_message($1::uuid, 'assistant', $2, $3::jsonb) id`, [finalChat, res.answer, JSON.stringify(meta)]);
               send({ type: "saved", messageId: saved[0].id });
