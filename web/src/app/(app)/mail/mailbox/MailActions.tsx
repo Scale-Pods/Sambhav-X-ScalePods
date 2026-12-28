@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, BellRing, Forward, Inbox, Loader2, MailOpen, MailPlus, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Trash2, Undo2, X } from "lucide-react";
+import { Archive, BellRing, FileText, Forward, Inbox, Loader2, MailOpen, MailPlus, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Trash2, Undo2, X } from "lucide-react";
 import { buildInit, draftInit, openCompose, type CtxMsg } from "@/lib/mail/compose";
 import type { MailClue } from "@/lib/mail/remind";
 import { threadAction, type ThreadAction } from "./actions";
@@ -10,7 +11,7 @@ import { RemindPanel } from "./RemindPanel";
 
 const btn = "inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[0.82rem] font-medium hover:bg-surface disabled:opacity-50";
 
-/** The buttons above a conversation: write (reply, reply to all, forward, a payment reminder, edit the draft) and organise (star, mark unread, archive, trash, spam). They stay in view while a long conversation is scrolled (not on a phone, where they take several rows). */
+/** The buttons above a conversation: write (reply, reply to all, forward, a payment reminder, a quotation, edit the draft) and organise (star, mark unread, archive, trash, spam). They stay in view while a long conversation is scrolled (not on a phone, where they take several rows). */
 export function MailActions({ mb, address, threadId, last, draft, draftId, starred, unread, inInbox, trashed, spam, writable, remind }: {
   mb: string; address: string; threadId: string; last: CtxMsg | null; draft: CtxMsg | null; draftId: string | null;
   starred: boolean; unread: boolean; inInbox: boolean; trashed: boolean; spam: boolean; writable: boolean;
@@ -57,10 +58,11 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
           <button type="button" className={btn} onClick={() => openCompose(buildInit("reply", mb, address, last, threadId))}><Reply className="h-4 w-4" />Reply</button>
           <button type="button" className={btn} onClick={() => openCompose(buildInit("replyall", mb, address, last, threadId))}><ReplyAll className="h-4 w-4" />Reply all</button>
           <button type="button" className={btn} onClick={() => openCompose(buildInit("forward", mb, address, last, threadId))}><Forward className="h-4 w-4" />Forward</button>
-          <button type="button" className={btn} title="The AI writes a reply for you to check" onClick={() => { const ins = window.prompt("What should the reply say? Leave empty to let the AI suggest one."); if (ins !== null) openCompose({ ...buildInit("reply", mb, address, last, threadId), assist: ins.trim() }); }}><Sparkles className="h-4 w-4 text-brand" />Reply with AI</button>
+          <button type="button" className={btn} title="The AI writes a reply for you to check" onClick={() => { const ins = window.prompt("What should the reply say? Leave empty to let the AI suggest one."); if (ins !== null) openCompose({ ...buildInit("reply", mb, address, last, threadId), assist: ins.trim() }); }}><Sparkles className="h-4 w-4 text-brand" />AI reply</button>
         </>}
         {summariseBtn}
-        {last && remind && <button type="button" className={btn + (reminding ? " border-brand text-brand" : "")} aria-expanded={reminding} onClick={() => setReminding(!reminding)} title="Send this customer their overdue invoices, in this conversation"><BellRing className="h-4 w-4 text-brand" />Payment reminder</button>}
+        {last && remind && <button type="button" className={btn + (reminding ? " border-brand text-brand" : "")} aria-expanded={reminding} onClick={() => setReminding(!reminding)} title="Payment reminder: send this customer their overdue invoices, in this conversation"><BellRing className="h-4 w-4 text-brand" />Reminder</button>}
+        {last && <Link className={btn} href={`/mail/quotations/make?${new URLSearchParams({ mb, t: threadId })}`} title="Make a quotation from this mail and answer in this conversation"><FileText className="h-4 w-4 text-brand" />Quotation</Link>}
         {draft && draftId && <button type="button" className={btn + " border-brand text-brand"} onClick={() => openCompose(draftInit(mb, address, draft, threadId, draftId))}><MailPlus className="h-4 w-4" />Edit draft</button>}
         <span className="mx-1 h-5 w-px bg-line" />
         <button type="button" disabled={busy} className={btn} onClick={() => act(starred ? "unstar" : "star")} title={starred ? "Remove the star" : "Star"}><Star className={"h-4 w-4 " + (starred ? "fill-warn text-warn" : "")} /></button>

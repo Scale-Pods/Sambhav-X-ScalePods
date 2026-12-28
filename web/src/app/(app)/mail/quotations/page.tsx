@@ -3,6 +3,7 @@ import { MailboxFilter, NoTracker } from "@/components/MailboxFilter";
 import { mailScope } from "@/lib/mailboxes";
 import { connection } from "next/server";
 import { ExternalLink } from "lucide-react";
+import { QuoteTabs } from "./QuoteTabs";
 import { Badge, Card, Skeleton } from "@/components/ui";
 import { FilterShell, ParamSearch, ParamSelect } from "@/components/FilterBar";
 import { ListFooter, PayTable, day, linker, type Col } from "@/components/PayList";
@@ -12,7 +13,7 @@ import { PAGE_SIZE } from "@/lib/payments";
 type SP = Promise<Record<string, string | undefined>>;
 
 export default function QuotationsPage({ searchParams }: { searchParams: SP }) {
-  return <Suspense fallback={<Card><Skeleton rows={12} /></Card>}><Body searchParams={searchParams} /></Suspense>;
+  return <><QuoteTabs on="tracker" /><Suspense fallback={<Card><Skeleton rows={12} /></Card>}><Body searchParams={searchParams} /></Suspense></>;
 }
 
 async function Body({ searchParams }: { searchParams: SP }) {

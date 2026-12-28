@@ -33,7 +33,7 @@ export function ComposeButton({ mb, address, disabled, why }: { mb: string; addr
 }
 
 /** The writing window, bottom right like Gmail's. It opens when a button asks for it (new, reply, reply all, forward, edit a draft). */
-export function ComposeHost({ canSend }: { canSend: boolean }) {
+export function ComposeHost({ canSend, onDone }: { canSend: boolean; onDone?: (sent: boolean) => void }) {
   const router = useRouter();
   const [init, setInit] = useState<ComposeInit | null>(null);
   const [small, setSmall] = useState(false);
@@ -61,7 +61,7 @@ export function ComposeHost({ canSend }: { canSend: boolean }) {
       if (init && dirty && !window.confirm("Replace the mail you are writing?")) return;
       pending.current = d.html;
       setAi(""); setAiMsg(null); setUndo(null); setHasText(false);
-      setInit(d); setTo(d.to); setCc(d.cc); setBcc(d.bcc); setSubject(d.subject); setShowCc(Boolean(d.cc || d.bcc)); setFiles([]); setDraftId(d.draftId); setMsg(null); setSmall(false); setLarge(Boolean(d.reminder)); setDirty(false);
+      setInit(d); setTo(d.to); setCc(d.cc); setBcc(d.bcc); setSubject(d.subject); setShowCc(Boolean(d.cc || d.bcc)); setFiles(d.files ?? []); setDraftId(d.draftId); setMsg(null); setSmall(false); setLarge(Boolean(d.reminder)); setDirty(false);
     };
     window.addEventListener(COMPOSE_EVENT, on);
     return () => window.removeEventListener(COMPOSE_EVENT, on);
@@ -137,6 +137,7 @@ export function ComposeHost({ canSend }: { canSend: boolean }) {
     if (init.threadId) f.set("threadId", init.threadId); if (init.inReplyTo) f.set("inReplyTo", init.inReplyTo); if (init.references) f.set("references", init.references);
     if (draftId) f.set("draftId", draftId); if (init.fwdMessageId) f.set("fwd", init.fwdMessageId);
     if (init.reminder) f.set("reminder", JSON.stringify(init.reminder));
+    if (init.quotation) f.set("quotation", init.quotation);
     files.forEach((x) => f.append("files", x));
     return f;
   }, [init, to, cc, bcc, subject, draftId, files]);
@@ -148,9 +149,10 @@ export function ComposeHost({ canSend }: { canSend: boolean }) {
       const r = await fetch("/api/mail/send", { method: "POST", body: form(action) });
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; draftId?: string };
       if (!r.ok || !j.ok) { setMsg({ ok: false, text: j.error ?? "It could not be done." }); return; }
-      if (action === "draft") { if (j.draftId) setDraftId(j.draftId); setDirty(false); setMsg({ ok: true, text: "Saved as a draft." }); router.refresh(); return; }
+      if (action === "draft") { if (j.draftId) setDraftId(j.draftId); setDirty(false); setMsg({ ok: true, text: "Saved as a draft." }); router.refresh(); onDone?.(false); return; }
       setInit(null); setDirty(false); router.refresh();
       window.alert("Message sent.");
+      onDone?.(true);
     } catch { setMsg({ ok: false, text: "The connection failed. Please try again." }); } finally { setBusy(null); }
   }
   async function discard() {

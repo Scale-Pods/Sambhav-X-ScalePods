@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 import { canWrite, deleteDraft, forwardAttachments, liveMailboxes, parseList, saveDraft, sendDraft, sendRaw } from "@/lib/mail/live";
 import { buildRaw, htmlToText, type OutAttachment } from "@/lib/mail/mime";
+import { quoteMailed } from "@/lib/quote/data";
 import { recordReminder, type ReminderMeta } from "@/lib/reminders";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -83,12 +84,14 @@ export async function POST(req: NextRequest) {
     const tid = ID.test(threadId) ? threadId : undefined;
     if (action === "draft") {
       const d = await saveDraft(mb, raw, tid, draftId || undefined);
+      await quoteMailed(field(f, "quotation"), { sent: false, mailbox: mb, thread: d.message.threadId, message: null, staffId: me.id });
       return NextResponse.json({ ok: true, draftId: d.id, threadId: d.message.threadId });
     }
-    // a payment reminder that goes out is remembered: who it went to, how much it asked for, which invoices
+    // a payment reminder that goes out is remembered: who it went to, how much it asked for, which invoices. So is a quotation: from then on it cannot be changed.
     const remember = async (s: { id: string; threadId: string }) => {
       const m = parseReminder(field(f, "reminder"));
       if (m) await recordReminder(m, { mailboxId: mb, to: to.map((a) => a.addr).join(", "), cc: cc.map((a) => a.addr).join(", "), subject, messageId: s.id, threadId: s.threadId, staffId: me.id });
+      await quoteMailed(field(f, "quotation"), { sent: true, mailbox: mb, thread: s.threadId, message: s.id, staffId: me.id });
     };
     // a draft that is being sent is updated first, so what goes out is what is on the screen
     if (draftId) { await saveDraft(mb, raw, tid, draftId); const s = await sendDraft(mb, draftId); await remember(s); return NextResponse.json({ ok: true, threadId: s.threadId }); }

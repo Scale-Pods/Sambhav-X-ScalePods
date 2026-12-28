@@ -5,6 +5,7 @@ import { GmailLogo } from "@/components/GmailLogo";
 import { canDecide, canUploadDocs } from "@/lib/auth";
 import type { CtxMsg } from "@/lib/mail/compose";
 import { LABELS, canWrite, draftOfThread, getThread, isLabelKey, listThreads, liveMailboxes, unreadCounts, PER_PAGE, type Addr, type LabelKey, type MailMessage, type MailThread, type ThreadRow } from "@/lib/mail/live";
+import { quotesOfThread, type Brief } from "@/lib/quote/data";
 import { InboxShell, type RailItem } from "../inbox/InboxShell";
 import { BACK, ROW } from "../inbox/look";
 import { ComposeButton, ComposeHost } from "./Composer";
@@ -70,8 +71,9 @@ export async function MailboxView({ sp, admin, role, money = false, path = "/mai
   let counts = { inbox: 0, drafts: 0 };
   let thread: MailThread | null = null;
   let tokenWrites = false;
+  let quotes: Brief[] = [];
   try {
-    const [list, c, t, w] = await Promise.all([listThreads(box.id, label, q, pt), unreadCounts(box.id), sel ? getThread(box.id, sel, box.address).catch(() => null) : Promise.resolve(null), canWrite(box.id).catch(() => false)]);
+    const [list, c, t, w] = await Promise.all([listThreads(box.id, label, q, pt), unreadCounts(box.id), sel ? getThread(box.id, sel, box.address).catch(() => null) : Promise.resolve(null), canWrite(box.id).catch(() => false), sel ? quotesOfThread(sel).then((r) => { quotes = r; }) : null]);
     rows = list.rows; next = list.next; counts = c; thread = t; tokenWrites = w;
   } catch (e) {
     error = e instanceof Error ? e.message : "Gmail could not be reached.";
@@ -196,6 +198,7 @@ export async function MailboxView({ sp, admin, role, money = false, path = "/mai
         <h2 className="break-words font-display text-xl font-semibold leading-snug">{thread.subject}</h2>
         <p className="flex flex-wrap items-center gap-1.5 text-[0.8rem] text-muted"><GmailLogo className="h-3 w-auto" />{box.address} · {thread.messages.length + thread.hidden} {thread.messages.length + thread.hidden === 1 ? "message" : "messages"}</p>
         {thread.hidden > 0 && <p className="text-[0.82rem] text-muted">The latest {thread.messages.length} are shown. The {thread.hidden} earlier ones are in Gmail: use “Open in Gmail”.</p>}
+        {quotes.length > 0 && <p className="flex flex-wrap items-center gap-1.5 text-[0.82rem]"><FileText className="h-4 w-4 text-brand" />{quotes.map((x) => <Link key={x.id} href={`/mail/quotations/make?id=${x.id}`} className="rounded-full bg-brand-soft px-2.5 py-0.5 font-medium text-brand hover:underline">Quotation {x.no}, {x.stage === "sent" ? (x.status === "quoted" ? "sent" : x.status.replace("_", " ")) : x.stage === "in_mail" ? "in a draft mail" : "not sent yet"}</Link>)}</p>}
       </header>
       <MailActions key={thread.id} mb={box.id} address={box.address} threadId={thread.id} last={lastMsg ? ctx(lastMsg) : null} draft={draftMsg ? ctx(draftMsg) : null} draftId={draftId}
         starred={flag("STARRED")} unread={flag("UNREAD")} inInbox={flag("INBOX")} trashed={flag("TRASH")} spam={flag("SPAM")} writable={writable} remind={remind} />

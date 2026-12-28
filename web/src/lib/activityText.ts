@@ -8,7 +8,7 @@ export const SECTIONS = {
   orders: ["Orders and dispatch", ["app_orders", "app_order_lines", "order_files", "order_dispatches", "order_hand_status", "orders", "dispatches"]],
   money: ["Invoices and payments", ["pay_entries", "pay_payments", "pay_hidden", "payment_reminders", "customer_contacts", "sales_invoices", "sales_invoice_workflow", "purchase_invoices"]],
   documents: ["Documents", ["documents", "drafts", "library_files", "approval_requests"]],
-  mail: ["Mail and leads", ["mailboxes", "mailbox_tokens", "mail_settings", "party_conflicts", "thread_classification", "parties"]],
+  mail: ["Mail and leads", ["mailboxes", "mailbox_tokens", "mail_settings", "party_conflicts", "thread_classification", "parties", "quotations"]],
   market: ["Market", ["market_companies", "market_notes"]],
   tally: ["Tally and GST", ["gst_return_files", "tally_sync_requests", "tally_vouchers"]],
   admin: ["Staff and settings", ["staff", "market_staff_areas", "settings", "alert_trigger_rules", "sales_targets", "app_connectors"]],
@@ -22,7 +22,7 @@ const THING: Record<string, string> = {
   app_orders: "order", app_order_lines: "order item", order_files: "order file", order_dispatches: "dispatch entry", order_hand_status: "order status", orders: "order", dispatches: "challan",
   pay_entries: "bill or expense", pay_payments: "payment", pay_hidden: "row", payment_reminders: "payment reminder", customer_contacts: "customer contact", sales_invoices: "sales invoice", sales_invoice_workflow: "invoice step", purchase_invoices: "purchase invoice",
   documents: "document", drafts: "draft", library_files: "filed document", approval_requests: "approval",
-  mailboxes: "mailbox", mail_settings: "mail rule", party_conflicts: "client owner", thread_classification: "quotation result", parties: "client",
+  mailboxes: "mailbox", mail_settings: "mail rule", party_conflicts: "client owner", thread_classification: "quotation result", parties: "client", quotations: "quotation",
   market_companies: "market company", market_notes: "market note", gst_return_files: "GST return", staff: "staff login", settings: "setting", alert_trigger_rules: "alert rule", sales_targets: "sales target", app_connectors: "connected service",
 };
 
@@ -39,7 +39,7 @@ const DONE: Record<string, string> = {
   market_assigned: "Assigned market companies", market_note_removed: "Removed a market note",
   login_created: "Created a staff login", login_off: "Switched off a login", login_on: "Switched on a login", login_removed: "Removed a login", staff_changed: "Changed a staff member's access",
   removal_undone: "Undid a removal", mail_outcome: "Marked a quotation result", mail_rule: "Changed a mail rule", client_owner: "Decided who a client belongs to",
-  mailbox_connected: "Connected a mailbox", mailbox_disconnected: "Disconnected a mailbox", reminder_sent: "Sent a payment reminder",
+  mailbox_connected: "Connected a mailbox", mailbox_disconnected: "Disconnected a mailbox", reminder_sent: "Sent a payment reminder", quotation_sent: "Sent a quotation",
   connector_saved: "Connected a service", connector_switched: "Switched a service on or off", connector_limit: "Changed a service's daily limit", connector_removed: "Removed a connected service",
 };
 const GENERIC = ["insert", "update", "delete"];
@@ -55,9 +55,9 @@ export function facts(e: Entry): string {
   const out: string[] = [];
   const add = (label: string, v: unknown) => { const t = s(v); if (t) out.push(label ? `${label} ${t}` : t); };
   add("", d.number ?? d.plate_no ?? d.heat_no);
-  add("order", d.order_no);
+  add("order", d.order_no); add("no.", d.quote_no);
   add("PO", d.po_no); add("invoice", d.invoice_no ?? d.invoice); add("challan", d.challan_no ?? d.challan);
-  add("", d.party ?? d.client ?? d.customer_name ?? d.buyer ?? d.salesperson);
+  add("", d.party ?? d.party_name ?? d.client ?? d.customer_name ?? d.buyer ?? d.salesperson);
   add("", d.fy_quarter);
   add("", d.name ?? d.full_name ?? d.address ?? d.title ?? d.rule);
   add("", d.file ?? d.file_name ?? d.original_filename);
