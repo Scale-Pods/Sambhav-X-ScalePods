@@ -2,7 +2,7 @@ import { has } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { canSeeBusiness, canUploadDocs, currentStaff } from "@/lib/auth";
 import { complete, refineSystem, summariseSystem, tidy, writeSystem } from "@/lib/mail/assist";
-import { getThread, liveMailboxes } from "@/lib/mail/live";
+import { liveMailboxes, recentThread } from "@/lib/mail/live";
 import { htmlToText } from "@/lib/mail/mime";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
       if (!b.mb || !UUID.test(b.mb) || !b.threadId || !THREAD.test(b.threadId)) return fail("Bad request");
       const box = (await liveMailboxes()).find((x) => x.id === b.mb);
       if (!box) return fail("That mailbox is not connected.", 404);
-      const t = await getThread(box.id, b.threadId, box.address);
+      const t = await recentThread(box.id, b.threadId, box.address);
       const body = t.messages.map((m) => `From: ${m.from.name} <${m.from.addr}>\nDate: ${m.at}\n${(m.text ?? htmlToText(m.html ?? "")).slice(0, 6000)}`).join("\n\n----\n\n").slice(0, 36_000);
       const r = await complete(summariseSystem, `Subject: ${t.subject}\n\n<mail>\n${body}\n</mail>`, 700);
       return NextResponse.json({ ok: true, text: tidy(r.text), model: r.model, usd: r.usd });

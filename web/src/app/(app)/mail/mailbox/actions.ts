@@ -2,6 +2,7 @@
 
 import { has } from "@/lib/access";
 import { canUploadDocs, currentStaff } from "@/lib/auth";
+import { isBusy } from "@/lib/mail/google";
 import { canWrite, liveMailboxes, modifyThread, trashThread, untrashThread } from "@/lib/mail/live";
 
 export type ThreadAction = "star" | "unstar" | "read" | "unread" | "archive" | "inbox" | "trash" | "untrash" | "spam" | "notspam";
@@ -27,7 +28,7 @@ export async function threadAction(mb: string, threadId: string, action: ThreadA
     else if (action === "notspam") await modifyThread(mb, threadId, ["INBOX"], ["SPAM"]);
     else return { ok: false, error: "Unknown action" };
     return { ok: true };
-  } catch {
-    return { ok: false, error: "Gmail could not do that. Please try again." };
+  } catch (e) {
+    return { ok: false, error: isBusy(e) ? "Gmail is busy with this mailbox. Try again in about a minute." : "Gmail could not do that. Please try again." };
   }
 }

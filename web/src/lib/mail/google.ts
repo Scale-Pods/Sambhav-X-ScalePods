@@ -9,10 +9,19 @@ const TOKEN = "https://oauth2.googleapis.com/token";
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const SCOPE = "https://www.googleapis.com/auth/gmail.modify";
 
+/** What Gmail refused and Google's short reason: "rateLimitExceeded", "insufficientPermissions"... tells a speed limit from a missing permission. */
+async function refusal(r: Response, what: string): Promise<Error> {
+  const why = ((await r.json().catch(() => null)) as { error?: { status?: string; errors?: { reason?: string }[] } } | null)?.error;
+  const reason = why?.errors?.[0]?.reason ?? why?.status;
+  return new Error(`Gmail said ${r.status} for ${what}${reason ? ` (${reason})` : ""}`);
+}
+/** Gmail asks us to slow down (one mailbox may use 6,000 units a minute). The login is fine: it passes by itself within a minute. */
+export const isBusy = (e: unknown) => e instanceof Error && /Gmail said (429|403 .*\((userRateLimitExceeded|rateLimitExceeded|quotaExceeded|RESOURCE_EXHAUSTED)\))/.test(e.message);
+
 /** A Gmail call that changes something (POST, PUT, DELETE). Returns the JSON answer, or null when Gmail answers with nothing. */
 export async function gmailWrite<T>(token: string, method: "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T | null> {
   const r = await fetch(`${API}${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined, cache: "no-store" });
-  if (!r.ok) throw new Error(`Gmail said ${r.status} for ${method} ${path.split("/").slice(0, 2).join("/")}`);
+  if (!r.ok) throw await refusal(r, `${method} ${path.split("/").slice(0, 2).join("/")}`);
   const t = await r.text();
   return t ? (JSON.parse(t) as T) : null;
 }
@@ -48,12 +57,7 @@ export async function gmail<T>(token: string, path: string, params: Record<strin
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) for (const x of Array.isArray(v) ? v : [v]) qs.append(k, x); // a list is sent as the same name repeated, as Gmail wants
   const r = await fetch(`${API}${path}?${qs}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-  if (!r.ok) {
-    // Google's short reason ("rateLimitExceeded", "insufficientPermissions"...) tells a speed limit from a missing permission
-    const why = ((await r.json().catch(() => null)) as { error?: { status?: string; errors?: { reason?: string }[] } } | null)?.error;
-    const reason = why?.errors?.[0]?.reason ?? why?.status;
-    throw new Error(`Gmail said ${r.status} for ${path.split("/").slice(0, 2).join("/")}${reason ? ` (${reason})` : ""}`);
-  }
+  if (!r.ok) throw await refusal(r, path.split("/").slice(0, 2).join("/"));
   return (await r.json()) as T;
 }
 

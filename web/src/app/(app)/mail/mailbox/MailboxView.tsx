@@ -4,6 +4,7 @@ import { Card } from "@/components/ui";
 import { GmailLogo } from "@/components/GmailLogo";
 import { canDecide, canUploadDocs } from "@/lib/auth";
 import type { CtxMsg } from "@/lib/mail/compose";
+import { isBusy } from "@/lib/mail/google";
 import { LABELS, canWrite, draftOfThread, getThread, isLabelKey, listThreads, liveMailboxes, unreadCounts, PER_PAGE, type Addr, type LabelKey, type MailMessage, type MailThread, type ThreadRow } from "@/lib/mail/live";
 import { quotesOfThread, type Brief } from "@/lib/quote/data";
 import { InboxShell, type RailItem } from "../inbox/InboxShell";
@@ -66,18 +67,16 @@ export async function MailboxView({ sp, admin, role, money = false, path = "/mai
     return `${path}?${u}`;
   };
 
-  let error: string | null = null;
-  let rows: ThreadRow[] = [], next: string | null = null;
-  let counts = { inbox: 0, drafts: 0 };
-  let thread: MailThread | null = null;
-  let tokenWrites = false;
-  let quotes: Brief[] = [];
-  try {
-    const [list, c, t, w] = await Promise.all([listThreads(box.id, label, q, pt), unreadCounts(box.id), sel ? getThread(box.id, sel, box.address).catch(() => null) : Promise.resolve(null), canWrite(box.id).catch(() => false), sel ? quotesOfThread(sel).then((r) => { quotes = r; }) : null]);
-    rows = list.rows; next = list.next; counts = c; thread = t; tokenWrites = w;
-  } catch (e) {
-    error = e instanceof Error ? e.message : "Gmail could not be reached.";
-  }
+  // each part stands on its own: when Gmail refuses the list, an opened mail and the writing buttons still work
+  const settle = <T,>(p: Promise<T>, what: string) => p.then((v) => ({ v, e: null }), (e: unknown) => { console.warn(`[mailbox] ${box.address} ${what}: ${e instanceof Error ? e.message : "failed"}`); return { v: null, e }; });
+  const [found, counts, opened, tokenWrites, quotes] = await Promise.all([
+    settle(listThreads(box.id, label, q, pt), "list"), unreadCounts(box.id).catch(() => ({ inbox: 0, drafts: 0 })),
+    sel ? settle(getThread(box.id, sel, box.address), "conversation") : null, canWrite(box.id).catch(() => false), sel ? quotesOfThread(sel) : ([] as Brief[]),
+  ]);
+  const rows = found.v?.rows ?? [], next = found.v?.next ?? null, missed = found.v?.missed ?? 0;
+  const thread: MailThread | null = opened?.v ?? null;
+  const again = <Link href={href({})} replace className="font-medium text-brand hover:underline">Try again</Link>;
+  const wait = <p className="mx-auto max-w-lg px-5 py-10 text-center text-[0.92rem] text-muted">Gmail has asked for a short pause on {box.address}, because many mails were read from it at the same moment. The mailbox is connected and nothing is lost. It opens again in about a minute. {again}</p>;
 
   // writing and organising: the mailbox's login must hold the permission, and so must the person's role (sending needs an approver)
   const writable = tokenWrites && canUploadDocs(role);
@@ -114,21 +113,22 @@ export async function MailboxView({ sp, admin, role, money = false, path = "/mai
 
   const list = (
     <div className="overflow-hidden rounded-xl border border-line bg-card">
-      {error && <p className="px-5 py-10 text-center text-[0.92rem] text-bad">{error.startsWith("Gmail said 4") ? `${error}. The mailbox may need to be connected again (Mailboxes tab).` : error}</p>}
-      {!error && rows.length === 0 && <p className="px-5 py-14 text-center text-muted">{q ? `No mail matches “${q}”.` : "Nothing here."}</p>}
+      {found.e !== null && (isBusy(found.e) ? wait : <p className="px-5 py-10 text-center text-[0.92rem] text-bad">{/Gmail said 40[13]|Google refused the login/.test(String(found.e)) ? "Google no longer lets the app into this mailbox. An administrator can connect it again (Mailboxes tab)." : "Gmail could not be reached just now."} {again}</p>)}
+      {missed > 0 && <p className="border-b border-line bg-warn-soft px-4 py-2 text-[0.84rem] text-warn">{missed} conversation{missed === 1 ? " is" : "s are"} not shown: Gmail asked for a short pause. {again}</p>}
+      {found.e === null && missed === 0 && rows.length === 0 && <p className="px-5 py-14 text-center text-muted">{q ? `No mail matches “${q}”.` : "Nothing here."}</p>}
       <ul className="divide-y divide-line">
         {rows.map((r) => {
           const on = r.id === sel;
           return (
-            <li key={r.id}>
+            <li key={r.id} data-thread={r.id} className="group/row">
               <Link href={href({ t: r.id })} className={"flex gap-3 px-4 py-2.5 hover:bg-surface/70 " + (on ? "bg-brand-soft/60" : r.unread ? "bg-card" : "bg-surface/40")}>
                 <Avatar name={r.last.name || r.last.addr} />
                 <span className={ROW.box}>
                   <span className={ROW.top}>
-                    <span className={ROW.who + (r.unread ? "font-bold" : "font-medium text-muted")}>{r.who}{r.count > 1 && <span className="ml-1 text-[0.78rem] font-normal text-muted">{r.count}</span>}</span>
-                    <span className={ROW.at + (r.unread ? "font-bold text-ink" : "text-muted")}>{short(r.at)}</span>
+                    <span className={ROW.who + (r.unread ? "font-bold group-data-read/row:font-medium group-data-read/row:text-muted" : "font-medium text-muted")}>{r.who}{r.count > 1 && <span className="ml-1 text-[0.78rem] font-normal text-muted">{r.count}</span>}</span>
+                    <span className={ROW.at + (r.unread ? "font-bold text-ink group-data-read/row:font-normal group-data-read/row:text-muted" : "text-muted")}>{short(r.at)}</span>
                   </span>
-                  <span className={"flex items-center gap-1 " + ROW.subject + (r.unread ? "font-semibold" : "")}>{r.starred && <Star className="h-3.5 w-3.5 shrink-0 fill-warn text-warn" />}<span className="truncate">{r.subject}</span></span>
+                  <span className={"flex items-center gap-1 " + ROW.subject + (r.unread ? "font-semibold group-data-read/row:font-normal" : "")}>{r.starred && <Star className="h-3.5 w-3.5 shrink-0 fill-warn text-warn" />}<span className="truncate">{r.subject}</span></span>
                   <span className={"block truncate text-[0.82rem] text-muted " + ROW.rest}>{r.snippet}</span>
                 </span>
               </Link>
@@ -204,7 +204,7 @@ export async function MailboxView({ sp, admin, role, money = false, path = "/mai
         starred={flag("STARRED")} unread={flag("UNREAD")} inInbox={flag("INBOX")} trashed={flag("TRASH")} spam={flag("SPAM")} writable={writable} remind={remind} />
       <ThreadMessages key={`m-${thread.id}`} items={mails} />
     </article>
-  ) : sel && !error ? <div className="space-y-2 pt-4"><Link href={href({ t: null })} className={BACK}><ArrowLeft className="h-4 w-4" /> Back to the list</Link><p className="text-[0.92rem] text-muted">That conversation could not be opened.</p></div> : null;
+  ) : sel ? <div className="space-y-2 pt-4"><Link href={href({ t: null })} className={BACK}><ArrowLeft className="h-4 w-4" /> Back to the list</Link>{isBusy(opened?.e) ? wait : <p className="text-[0.92rem] text-muted">That conversation could not be opened. {again}</p>}</div> : null;
 
   return (
     <>

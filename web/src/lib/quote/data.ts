@@ -1,7 +1,7 @@
 import "server-only";
 import { logActivity } from "../activity";
 import { q, serviceQuery } from "../db";
-import { getThread, liveMailboxes, type MailMessage, type MailThread } from "../mail/live";
+import { liveMailboxes, recentThread, type MailMessage, type MailThread } from "../mail/live";
 import { isOurs } from "../mail/ours";
 import { clientRefOf, itemsFromHtml, notesOf, ownPart, ownText } from "./enquiry";
 import { baseNo, cleanNo, noInSubject, yearOf, type Company, type Line, type Quote, type Term, type Unit } from "./model";
@@ -98,7 +98,7 @@ export function clientMails(t: MailThread): MailMessage[] {
 export async function enquiryOf(mailbox: string, thread: string): Promise<Enquiry | null> {
   const box = (await liveMailboxes()).find((b) => b.id === mailbox);
   if (!box) return null;
-  const t = await getThread(box.id, thread, box.address), mails = clientMails(t);
+  const t = await recentThread(box.id, thread, box.address), mails = clientMails(t);
   if (mails.length === 0) return null;
   let ask = mails[0], lines: Line[] = [];
   for (const m of mails) { const html = partOf(m); lines = html ? itemsFromHtml(html) : []; if (lines.length) { ask = m; break; } }

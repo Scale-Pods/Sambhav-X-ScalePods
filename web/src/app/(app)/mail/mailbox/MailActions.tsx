@@ -11,8 +11,10 @@ import { RemindPanel } from "./RemindPanel";
 
 const btn = "inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[0.82rem] font-medium hover:bg-surface disabled:opacity-50";
 
+const row = (id: string) => document.querySelector(`li[data-thread="${CSS.escape(id)}"]`);
+
 /** The buttons above a conversation: write (reply, reply to all, forward, a payment reminder, a quotation, edit the draft) and organise (star, mark unread, archive, trash, spam). They stay in view while a long conversation is scrolled (not on a phone, where they take several rows). */
-export function MailActions({ mb, address, threadId, last, draft, draftId, starred, unread, inInbox, trashed, spam, writable, remind }: {
+export function MailActions({ mb, address, threadId, last, draft, draftId, starred, inInbox, trashed, spam, writable, remind, unread: wasUnread }: {
   mb: string; address: string; threadId: string; last: CtxMsg | null; draft: CtxMsg | null; draftId: string | null;
   starred: boolean; unread: boolean; inInbox: boolean; trashed: boolean; spam: boolean; writable: boolean;
   remind: MailClue | null; // what the conversation says about its customer; null when this login may not see what customers owe
@@ -21,6 +23,8 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
   const [busy, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   const done = useRef(false);
+  const [read, setRead] = useState(false); // marked as read by opening it
+  const unread = wasUnread && !read;
   const [reminding, setReminding] = useState(false);
   const [sum, setSum] = useState<{ text?: string; error?: string; busy?: boolean } | null>(null);
   async function summarise() {
@@ -31,14 +35,14 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
       setSum(r.ok && j.ok ? { text: j.text } : { error: j.error ?? "The AI could not answer." });
     } catch { setSum({ error: "The connection failed. Please try again." }); }
   }
-  const act = (a: ThreadAction) => start(async () => { setErr(null); const r = await threadAction(mb, threadId, a); if (r.ok) router.refresh(); else setErr(r.error); });
+  const act = (a: ThreadAction) => start(async () => { setErr(null); const r = await threadAction(mb, threadId, a); if (!r.ok) { setErr(r.error); return; } if (a === "unread") { setRead(false); row(threadId)?.removeAttribute("data-read"); } router.refresh(); });
 
-  // opening a conversation marks it read, as Gmail does
+  // opening a conversation marks it read, as Gmail does. Its line in the list is changed here: loading the whole page again for it doubled what each mail cost.
   useEffect(() => {
     if (!writable || !unread || done.current) return;
     done.current = true;
-    void threadAction(mb, threadId, "read").then((r) => { if (r.ok) router.refresh(); });
-  }, [writable, unread, mb, threadId, router]);
+    void threadAction(mb, threadId, "read").then((r) => { if (r.ok) { setRead(true); row(threadId)?.setAttribute("data-read", ""); } }).catch(() => {});
+  }, [writable, unread, mb, threadId]);
 
   const summaryBox = sum && (
     <div className="rounded-lg border border-brand/40 bg-brand-soft/40 px-3 py-2.5 text-[0.88rem]">

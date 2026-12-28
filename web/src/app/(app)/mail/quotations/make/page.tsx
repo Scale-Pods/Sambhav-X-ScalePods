@@ -6,7 +6,7 @@ import { Card, Skeleton } from "@/components/ui";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 import { todayIST } from "@/lib/filters";
 import type { CtxMsg } from "@/lib/mail/compose";
-import { canWrite, getThread, liveMailboxes, type MailThread } from "@/lib/mail/live";
+import { canWrite, liveMailboxes, recentThread, type MailThread } from "@/lib/mail/live";
 import { isOurs } from "@/lib/mail/ours";
 import { enquiryOf, lastOfNumber, quoteById, type Enquiry, type Saved } from "@/lib/quote/data";
 import { TERMS, nextRevision, type Company, type Quote } from "@/lib/quote/model";
@@ -42,7 +42,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const box = boxes.find((b) => b.id === mb) ?? null;
   let thread: MailThread | null = null, enquiry: Enquiry | null = null, mailError = false;
   if (box && t) {
-    try { if (saved) { enquiry = await enquiryOf(box.id, t).catch(() => null); thread = enquiry?.thread ?? await getThread(box.id, t, box.address); } else { enquiry = await enquiryOf(box.id, t); thread = enquiry?.thread ?? null; } } catch { mailError = true; }
+    try { if (saved) { enquiry = await enquiryOf(box.id, t).catch(() => null); thread = enquiry?.thread ?? await recentThread(box.id, t, box.address); } else { enquiry = await enquiryOf(box.id, t); thread = enquiry?.thread ?? null; } } catch { mailError = true; }
   }
 
   const today = todayIST();

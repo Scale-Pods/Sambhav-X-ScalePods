@@ -1,10 +1,14 @@
 import "server-only";
 import { serviceQuery } from "../db";
 import { unseal } from "./crypto";
-import { accessToken, collect, gmail, gmailWrite, header, type Message, type Part } from "./google";
+import { accessToken, collect, gmail, gmailWrite, header, isBusy, type Message, type Part } from "./google";
 
 // The mailbox view: a connected Gmail mailbox read live, the way Gmail shows it (labels, conversations, search, attachments).
-// Nothing is copied into the database: each page asks Gmail. Changes (drafts, sending, star, archive...) go through the functions at the end of this file.
+// The mails themselves are not copied into the database: each page asks Gmail. Changes (drafts, sending, star, archive...) go through the functions at the end of this file.
+//
+// What it costs. Gmail counts units: one mailbox may use 6,000 a minute, for everybody together. A list is 10, one conversation's headers 40, one conversation in full 120.
+// Asking for the headers of all 25 conversations of a page came to 1,010 a page, and a few clicks a minute were refused. So the line of each conversation is remembered
+// (table mail_rows) with Gmail's change number, and only conversations that changed are asked for again.
 
 export type Box = { id: string; address: string };
 
@@ -14,26 +18,40 @@ export const liveMailboxes = () =>
 
 // a mailbox's short-lived access token is kept for most of its life, so a page of 25 conversations does not ask Google for a new login every time
 const cache = new Map<string, { token: string; until: number }>();
+const asking = new Map<string, Promise<string>>(); // a page makes several calls at once: they share one login, not one each
 async function tokenOf(mailboxId: string): Promise<string> {
   const hit = cache.get(mailboxId);
   if (hit && hit.until > Date.now()) return hit.token;
-  const [row] = await serviceQuery<{ token_enc: string }>(`select token_enc from public.mailbox_tokens where mailbox_id = $1`, [mailboxId]);
-  if (!row) throw new Error("That mailbox is not connected.");
-  const token = await accessToken(unseal(row.token_enc));
-  cache.set(mailboxId, { token, until: Date.now() + 45 * 60_000 });
-  return token;
+  const going = asking.get(mailboxId);
+  if (going) return going;
+  const p = (async () => {
+    const [row] = await serviceQuery<{ token_enc: string }>(`select token_enc from public.mailbox_tokens where mailbox_id = $1`, [mailboxId]);
+    if (!row) throw new Error("That mailbox is not connected.");
+    const token = await accessToken(unseal(row.token_enc));
+    cache.set(mailboxId, { token, until: Date.now() + 45 * 60_000 });
+    return token;
+  })().finally(() => asking.delete(mailboxId));
+  asking.set(mailboxId, p);
+  return p;
 }
 const forget = (mailboxId: string) => cache.delete(mailboxId);
 
-/** Gmail call that logs in again once if the stored access token had expired. */
-async function call<T>(mailboxId: string, path: string, params: Record<string, string | string[]> = {}): Promise<T> {
-  try {
-    return await gmail<T>(await tokenOf(mailboxId), path, params);
-  } catch (e) {
-    if (e instanceof Error && /Gmail said 401/.test(e.message)) { forget(mailboxId); return gmail<T>(await tokenOf(mailboxId), path, params); }
-    throw e;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const WAITS = [700, 1_800]; // after "slow down": a short wait helps when many calls came at the same moment; longer is not worth a person's time
+
+/** A Gmail call that logs in again once if the stored access token had expired, and waits a moment when Gmail asks to slow down. */
+async function patient<T>(mailboxId: string, fn: (token: string) => Promise<T>): Promise<T> {
+  let renewed = false;
+  for (let i = 0; ; ) {
+    try { return await fn(await tokenOf(mailboxId)); }
+    catch (e) {
+      if (!renewed && e instanceof Error && /Gmail said 401/.test(e.message)) { renewed = true; forget(mailboxId); continue; }
+      if (!isBusy(e) || i >= WAITS.length) throw e;
+      await sleep(WAITS[i++] + Math.random() * 400);
+    }
   }
 }
+const call = <T>(mailboxId: string, path: string, params: Record<string, string | string[]> = {}) => patient<T>(mailboxId, (token) => gmail<T>(token, path, params));
 
 // ---------------------------------------------------------------- labels (the folders of the left column)
 export const LABELS = [
@@ -79,30 +97,68 @@ async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): P
 }
 
 export const PER_PAGE = 25;
+const words = (s: string) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+type Known = Omit<ThreadRow, "snippet"> & { history: string };
 
-export async function listThreads(mailboxId: string, label: LabelKey, q: string, pageToken: string | null): Promise<{ rows: ThreadRow[]; next: string | null; estimate: number }> {
+/** The remembered lines of these conversations. Until the table is there, nothing is known and Gmail is asked for each one, as before. */
+async function knownRows(mailboxId: string, ids: string[]): Promise<Map<string, Known>> {
+  if (!ids.length) return new Map();
+  const rows = await serviceQuery<Known & { name: string; addr: string }>(
+    `select gmail_thread_id id, history_id history, subject, who, last_name name, last_addr addr, last_at at, unread, starred, messages count from public.mail_rows where mailbox_id = $1 and gmail_thread_id = any($2::text[])`, [mailboxId, ids]).catch(() => []);
+  return new Map(rows.map((r) => [r.id, { id: r.id, history: r.history, subject: r.subject, who: r.who, last: { name: r.name, addr: r.addr }, at: new Date(r.at).toISOString(), unread: r.unread, starred: r.starred, count: r.count }]));
+}
+async function remember(mailboxId: string, rows: Known[]): Promise<void> {
+  if (!rows.length) return;
+  await serviceQuery(
+    `insert into public.mail_rows (mailbox_id, gmail_thread_id, history_id, subject, who, last_name, last_addr, last_at, unread, starred, messages)
+     select $1, x.id, x.history, x.subject, x.who, x.name, x.addr, x.at, x.unread, x.starred, x.count from jsonb_to_recordset($2::jsonb) x(id text, history text, subject text, who text, name text, addr text, at timestamptz, unread boolean, starred boolean, count int)
+     on conflict (mailbox_id, gmail_thread_id) do update set history_id = excluded.history_id, subject = excluded.subject, who = excluded.who, last_name = excluded.last_name, last_addr = excluded.last_addr, last_at = excluded.last_at,
+       unread = excluded.unread, starred = excluded.starred, messages = excluded.messages, seen_at = now()`,
+    [mailboxId, JSON.stringify(rows.map((r) => ({ id: r.id, history: r.history, subject: r.subject, who: r.who, name: r.last.name, addr: r.last.addr, at: r.at, unread: r.unread, starred: r.starred, count: r.count })))]).catch(() => {});
+}
+
+/** One page of a list: Gmail says which conversations and in what order; their lines come from memory, and from Gmail for those that are new or changed.
+ *  `missed`: how many could not be shown because Gmail asked us to slow down. */
+export async function listThreads(mailboxId: string, label: LabelKey, q: string, pageToken: string | null): Promise<{ rows: ThreadRow[]; next: string | null; missed: number; asked: number }> {
   const def = LABELS.find((l) => l.key === label)!;
   const query = [q, def.q].filter(Boolean).join(" ");
-  const list = await call<{ threads?: { id: string }[]; nextPageToken?: string; resultSizeEstimate?: number }>(mailboxId, "/threads", {
+  const list = await call<{ threads?: { id: string; historyId?: string; snippet?: string }[]; nextPageToken?: string }>(mailboxId, "/threads", {
     maxResults: String(PER_PAGE), ...(def.id ? { labelIds: def.id } : {}), ...(query ? { q: query } : {}), ...(pageToken ? { pageToken } : {}),
   });
-  const ids = (list.threads ?? []).map((t) => t.id);
-  const rows = await pool(ids, 8, async (id): Promise<ThreadRow | null> => {
+  const found = list.threads ?? [], known = await knownRows(mailboxId, found.map((t) => t.id)), fresh: Known[] = [];
+  let missed = 0, asked = 0, busy = false;
+  const rows = await pool(found, 5, async (t): Promise<ThreadRow | null> => {
+    const old = known.get(t.id), line = (k: Known): ThreadRow => { const { history: _, ...row } = k; void _; return { ...row, snippet: words(t.snippet ?? "") }; };
+    if (old && t.historyId && old.history === t.historyId) return line(old);
+    if (busy) { if (!old) missed++; return old ? line(old) : null; } // once Gmail has said "slow down", more questions only make it longer
     try {
-      const t = await call<{ messages?: (Message & { labelIds?: string[]; snippet?: string })[] }>(mailboxId, `/threads/${id}`, { format: "metadata", metadataHeaders: ["From", "Subject"] });
-      const ms = t.messages ?? [];
+      asked++;
+      const g = await call<{ historyId?: string; messages?: (Message & { labelIds?: string[] })[] }>(mailboxId, `/threads/${t.id}`, { format: "metadata", metadataHeaders: ["From", "Subject"] });
+      const ms = g.messages ?? [];
       if (ms.length === 0) return null;
-      const last = ms[ms.length - 1];
-      const names: string[] = [];
+      const last = ms[ms.length - 1], names: string[] = [], has = (l: string) => ms.some((m) => m.labelIds?.includes(l));
       for (const m of ms) { const a = parseAddr(header(m, "From")); const n = (a.name.split(/\s+/)[0] || a.addr).replace(/[<>"]/g, ""); if (n && !names.includes(n)) names.push(n); }
-      return {
-        id, subject: (header(ms[0], "Subject") ?? "").trim() || "(no subject)", who: names.slice(-3).join(", "), last: parseAddr(header(last, "From")), snippet: (last.snippet ?? "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"),
-        at: new Date(Number(last.internalDate ?? 0)).toISOString(), unread: ms.some((m) => m.labelIds?.includes("UNREAD")), starred: ms.some((m) => m.labelIds?.includes("STARRED")), count: ms.length,
-      };
-    } catch { return null; }
+      const row: Known = { id: t.id, history: g.historyId ?? "", subject: (header(ms[0], "Subject") ?? "").trim() || "(no subject)", who: names.slice(-3).join(", "), last: parseAddr(header(last, "From")),
+        at: new Date(Number(last.internalDate ?? 0)).toISOString(), unread: has("UNREAD"), starred: has("STARRED"), count: ms.length };
+      if (row.history && !has("SPAM") && !has("TRASH") && !has("DRAFT")) fresh.push(row);
+      return line(row);
+    } catch (e) {
+      if (isBusy(e)) busy = true;
+      if (!old) missed++;
+      return old ? line(old) : null; // a line a little out of date is better than none
+    }
   });
-  const ok = rows.filter((r): r is ThreadRow => r != null);
-  return { rows: ok, next: list.nextPageToken ?? null, estimate: list.resultSizeEstimate ?? ok.length };
+  await remember(mailboxId, fresh);
+  return { rows: rows.filter((r): r is ThreadRow => r != null), next: list.nextPageToken ?? null, missed, asked };
+}
+
+/** Run by the scheduler every five minutes: the first page of every inbox is made ready, so the first person to open it does not wait. */
+export async function warmLists(deadline: number): Promise<void> {
+  for (const b of await liveMailboxes()) {
+    if (Date.now() > deadline) return;
+    await listThreads(b.id, "inbox", "", null).catch((e) => console.warn(`[mailbox] ${b.address}: ${e instanceof Error ? e.message : "failed"}`));
+  }
+  await serviceQuery(`delete from public.mail_rows where seen_at < now() - interval '90 days'`).catch(() => {});
 }
 
 // ---------------------------------------------------------------- one conversation, in full
@@ -127,6 +183,18 @@ function walk(p: Part, out: Walked = { attachments: [], cids: new Map() }): Walk
 
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+// The quotation screen, the AI reading and the summary look at the same conversation within seconds of each other: they may share one reading of it. The mailbox page never does.
+const recent = new Map<string, { until: number; t: Promise<MailThread> }>();
+export function recentThread(mailboxId: string, threadId: string, address: string): Promise<MailThread> {
+  const key = `${mailboxId}:${threadId}`, hit = recent.get(key);
+  if (hit && hit.until > Date.now()) return hit.t;
+  const t = getThread(mailboxId, threadId, address);
+  recent.set(key, { until: Date.now() + 90_000, t });
+  t.catch(() => recent.delete(key));
+  if (recent.size > 30) recent.delete(recent.keys().next().value!);
+  return t;
+}
+
 export async function getThread(mailboxId: string, threadId: string, address: string): Promise<MailThread> {
   const t = await call<{ messages?: (Message & { labelIds?: string[] })[] }>(mailboxId, `/threads/${threadId}`, { format: "full" });
   const messages: MailMessage[] = [];
@@ -139,7 +207,7 @@ export async function getThread(mailboxId: string, threadId: string, address: st
     if (html && w.cids.size) {
       const wanted = [...new Set([...html.matchAll(/cid:([^"'\s)>]+)/gi)].map((x) => decodeURIComponent(x[1]).toLowerCase()))].filter((c) => w.cids.has(c)).slice(0, 12);
       const data = new Map<string, string>();
-      await pool(wanted, 4, async (c) => {
+      await pool(wanted, 3, async (c) => {
         const a = w.cids.get(c)!;
         if (a.size > 900_000) return;
         try { const j = await call<{ data?: string }>(mailboxId, `/messages/${m.id}/attachments/${a.attachmentId}`); if (j.data) data.set(c, `data:${a.mime};base64,${b64std(j.data)}`); } catch { /* the picture just does not show */ }
@@ -165,14 +233,7 @@ export async function attachmentBytes(mailboxId: string, messageId: string, atta
 }
 
 // ---------------------------------------------------------------- changes (need the gmail.modify permission)
-async function write<T>(mailboxId: string, method: "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T | null> {
-  try {
-    return await gmailWrite<T>(await tokenOf(mailboxId), method, path, body);
-  } catch (e) {
-    if (e instanceof Error && /Gmail said 401/.test(e.message)) { forget(mailboxId); return gmailWrite<T>(await tokenOf(mailboxId), method, path, body); }
-    throw e;
-  }
-}
+const write = <T>(mailboxId: string, method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => patient<T | null>(mailboxId, (token) => gmailWrite<T>(token, method, path, body)); // a call refused for speed was not carried out, so asking again cannot send twice
 
 const scopeCache = new Map<string, { token: string; ok: boolean }>();
 /** Does this mailbox's login hold the permission to change things? (A mailbox connected before the upgrade holds read-only access until it is connected again.) */

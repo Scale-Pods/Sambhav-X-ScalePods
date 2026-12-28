@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { has } from "@/lib/access";
 import { canUploadDocs, currentStaff } from "@/lib/auth";
 import { call, userMessage } from "@/lib/db";
-import { getThread, liveMailboxes } from "@/lib/mail/live";
+import { liveMailboxes, recentThread } from "@/lib/mail/live";
 import { lastNumbers, numberInMail, pastRates, type Past } from "@/lib/quote/data";
 import { cleanQuote, noInSubject, problems, type Company, type Quote } from "@/lib/quote/model";
 import { readThread, type ReadResult } from "@/lib/quote/read";
@@ -33,7 +33,7 @@ export async function readMail(mb: string, thread: string): Promise<ReadResult> 
   if (!UUID.test(mb) || !THREAD.test(thread)) return { ok: false, error: "Bad request" };
   const box = (await liveMailboxes()).find((b) => b.id === mb);
   if (!box) return { ok: false, error: "That mailbox is not connected." };
-  try { return await readThread(mb, await getThread(box.id, thread, box.address)); } catch { return { ok: false, error: "The mail could not be read from Gmail. Please try again." }; }
+  try { return await readThread(mb, await recentThread(box.id, thread, box.address)); } catch { return { ok: false, error: "The mail could not be read from Gmail. Please try again." }; }
 }
 
 /** Mails that already carry this number, and the numbers used last. `own` is the subject of the conversation being answered: finding the number there is right. */

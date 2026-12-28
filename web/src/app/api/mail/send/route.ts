@@ -2,6 +2,7 @@ import { has } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 import { canWrite, deleteDraft, forwardAttachments, liveMailboxes, parseList, saveDraft, sendDraft, sendRaw } from "@/lib/mail/live";
+import { isBusy } from "@/lib/mail/google";
 import { buildRaw, htmlToText, type OutAttachment } from "@/lib/mail/mime";
 import { quoteMailed } from "@/lib/quote/data";
 import { recordReminder, type ReminderMeta } from "@/lib/reminders";
@@ -99,6 +100,7 @@ export async function POST(req: NextRequest) {
     await remember(s);
     return NextResponse.json({ ok: true, threadId: s.threadId });
   } catch (e) {
+    if (isBusy(e)) return fail("Gmail is busy with this mailbox. Nothing was sent. Wait about a minute and press the button again.", 429);
     const m = e instanceof Error ? e.message : "";
     return fail(/Gmail said 403/.test(m) ? "Google did not allow it. The mailbox may need to be connected again (Mailboxes tab)." : "Gmail could not do that. Please try again.", 502);
   }
