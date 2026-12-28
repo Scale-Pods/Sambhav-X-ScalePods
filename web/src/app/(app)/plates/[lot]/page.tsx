@@ -72,7 +72,7 @@ async function Body({ params }: { params: Promise<{ lot: string }> }) {
                     <p className={"font-medium" + (gone ? " line-through" : "")}>{what} <span className="text-muted">· {date(m.movement_date)}</span></p>
                     {m.note && <p className="mt-0.5 break-words text-[0.85rem] text-muted">{m.note}</p>}
                     {m.by_name && <p className="mt-0.5 text-[0.85rem]"><b className="font-semibold">{m.by_name}</b> <span className="text-muted">added this on {stamp(m.created_at)}</span></p>}
-                    {gone && <p className="mt-0.5 text-[0.85rem] font-medium text-bad">Removed by {m.removed_by ?? "-"} on {stamp(m.removed_at!)}</p>}
+                    {gone && <p className="mt-0.5 text-[0.85rem] font-medium text-bad">Removed{m.removed_by ? ` by ${m.removed_by}` : ""} on {stamp(m.removed_at!)}</p>}
                   </div>
                   <p className={"num shrink-0 text-right font-semibold " + (gone ? "line-through " : "") + (out ? "text-accent" : "text-brand-dark")}>{out ? "−" : "+"}{kg(Math.abs(num(m.weight_kg)))} kg</p>
                 </li>

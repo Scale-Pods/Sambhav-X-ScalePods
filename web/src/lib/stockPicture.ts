@@ -31,10 +31,12 @@ export function lotsOf(s: Section): Lot[] {
 }
 
 export function stockPicture(title: string, sections: Section[], opts: { today: string; quarters: Quarter[]; hl?: Hl; hideDone?: boolean }): { picture: Picture; marks: Map<number, RowMark>; done: number } {
+  // who typed an entry in by hand: columns of their own, so a name is never cut off by a long remark
+  const boughtBy = sections.some((s) => s.purchases.some((r) => r.by)), soldBy = sections.some((s) => s.sales.some((r) => r.by));
   const plates = sections.some((s) => s.purchases.some((r) => r.plate));
   const buy: [string, number][] = [["DATE", 58], ["THK", 34], ["WID", 42], ["LEN", 46], ["NOS", 36], ["WT", 54], ["HEAT NO", 92], ...(plates ? [["PLATE NO", 92] as [string, number]] : []), ["LINK", 66], ["HSN", 66], ["RATE", 54], ["1% Int", 56]];
   const sell: [string, number][] = [["DATE", 58], ["INV NO", 50], ["V. NO", 50], ["THK", 42], ["WID", 42], ["LEN", 46], ["NOS", 36], ["WT", 54], ["PLOT", 40], [plates ? "PLATE NO" : "HEAT NO", 92]];
-  const bal: [string, number][] = [["NOTES", 120], ["NEW PLOT", 66], ["THK", 34], ["WID", 42], ["LEN", 46], ["NOS", 36], ["WT", 58]];
+  const bal: [string, number][] = [["NOTES", 120], ["NEW PLOT", 66], ["THK", 34], ["WID", 42], ["LEN", 46], ["NOS", 36], ["WT", 58], ...(boughtBy ? [["PURCHASE ADDED BY", 200] as [string, number]] : []), ...(soldBy ? [["SALE ADDED BY", 200] as [string, number]] : [])];
   const S0 = buy.length + 1, B0 = S0 + sell.length + 1, W = B0 + bal.length;
   const cols = [...buy, ["", 10], ...sell, ["", 10], ...bal].map(([, w]) => [w, 0] as [number, number]);
   const m = new PictureMaker(cols, 3);
@@ -94,7 +96,7 @@ export function stockPicture(title: string, sections: Section[], opts: { today: 
         }
         const notes: string[] = [];
         if (b?.remark) notes.push(b.remark);
-        if (b?.by) notes.push(`Added by ${b.by}, ${b.on}`);
+        if (b?.by) r[B0 + at(bal, "PURCHASE ADDED BY")] = [`${b.by}, ${b.on}`, left];
         if (x) {
           tone(x.seq);
           const id = plates ? "PLATE NO" : "HEAT NO";
@@ -104,7 +106,7 @@ export function stockPicture(title: string, sections: Section[], opts: { today: 
           };
           sell.forEach(([h], c) => { r[S0 + c] = v[h]; });
           if (x.note) notes.push(x.note);
-          if (x.by) notes.push(`${x.adjustment ? "Corrected" : "Sold"} by ${x.by}, ${x.on}`);
+          if (x.by) r[B0 + at(bal, "SALE ADDED BY")] = [`${x.by}, ${x.on}`, left];
         }
         if (notes.length) r[B0] = [notes.join(" · "), left];
         if (i === n - 1) {

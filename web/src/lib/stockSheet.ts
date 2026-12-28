@@ -83,12 +83,12 @@ export async function stockSheetTab(book: string, tab: string, search: string) {
   };
   const lots = new Map<string, { thk: number; row: Raw; wt: number; pcs: number; bought: number }>();
   for (const r of rows) {
+    if (r.mtype == null) continue; // a plate that was added by hand and removed again
     const thk = Number(r.thk);
     const s = sec(thk);
     const ident = r.plate_no ?? r.heat_no;
     let lot = lots.get(r.lot_id);
     if (!lot) { lot = { thk, row: r, wt: 0, pcs: 0, bought: 0 }; lots.set(r.lot_id, lot); }
-    if (r.mtype == null) continue;
     const wt = Number(r.wt), pcs = Number(r.pcs ?? 0);
     lot.wt += wt; lot.pcs += pcs;
     const dims = { thk, wid: r.wid == null ? null : Number(r.wid), len: r.len == null ? null : Number(r.len) };

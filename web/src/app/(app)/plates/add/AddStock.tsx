@@ -153,13 +153,15 @@ export function AddStock({ tabs, today, me, plate, start, startTab, startBook }:
 function PlatePicker({ value, onPick }: { value: PlateChoice | null; onPick: (p: PlateChoice | null) => void }) {
   const [term, setTerm] = useState("");
   const [found, setFound] = useState<PlateChoice[] | null>(null);
+  const [looking, setLooking] = useState(false);
   const timer = useRef<number | undefined>(undefined), latest = useRef("");
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const type = (v: string) => {
     setTerm(v); latest.current = v;
     window.clearTimeout(timer.current);
-    if (v.replace(/[^A-Za-z0-9]/g, "").length < 3) { setFound(null); return; }
-    timer.current = window.setTimeout(async () => { const r = await searchStock(v).catch(() => []); if (latest.current === v) setFound(r); }, 250);
+    if (v.replace(/[^A-Za-z0-9]/g, "").length < 3) { setFound(null); setLooking(false); return; }
+    setLooking(true);
+    timer.current = window.setTimeout(async () => { const r = await searchStock(v).catch(() => []); if (latest.current === v) { setFound(r); setLooking(false); } }, 250);
   };
   const line = (p: PlateChoice) => <><b className="text-ink">{p.ident}</b>{p.heat && <span className="text-muted"> · heat {p.heat}</span>}<span className="block text-[0.82rem] text-muted">{p.grade} · {p.size} mm · {p.book} · <span className="num">{p.pcs > 0 ? `${p.pcs} pcs, ` : ""}{n0.format(p.kg)} kg left</span></span></>;
   if (value) return (
@@ -171,7 +173,8 @@ function PlatePicker({ value, onPick }: { value: PlateChoice | null; onPick: (p:
   return (
     <div>
       <label className={lab}>Heat or plate number *<input className={box} value={term} onChange={(e) => type(e.target.value)} placeholder="Type at least 3 letters or figures" autoComplete="off" /></label>
-      {found && (found.length === 0
+      {looking && <p role="status" className="mt-2 text-[0.88rem] text-muted">Searching…</p>}
+      {!looking && found && (found.length === 0
         ? <p className="mt-2 text-[0.88rem] text-muted">No plate with that number has stock left.</p>
         : <ul className="mt-2 max-h-72 divide-y divide-line overflow-y-auto rounded-md border border-line">{found.map((p) => <li key={p.id}><button type="button" onClick={() => onPick(p)} className="w-full px-3 py-2 text-left text-[0.92rem] hover:bg-surface">{line(p)}</button></li>)}</ul>)}
     </div>
