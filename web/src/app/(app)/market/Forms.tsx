@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { STATUSES } from "@/lib/market/labels";
 import { assignFiltered, assignOne, logFollowup } from "./actions";
+import { askYes } from "@/lib/ask";
 
 const box = "rounded-md border border-line bg-field px-2 py-1.5 text-[0.88rem] text-ink";
 const button = "rounded-md bg-brand px-3.5 py-1.5 text-[0.86rem] font-semibold text-white hover:bg-brand-dark disabled:opacity-60";
@@ -20,9 +21,9 @@ export function AssignShown({ search, count, people }: { search: Record<string, 
   const [who, setWho] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const go = () => {
+  const go = async () => {
     const person = people.find((p) => p.id === who);
-    if (!person || !confirm(`Assign ${count.toLocaleString("en-IN")} companies to ${person.name}? Anyone they are assigned to now loses them.`)) return;
+    if (!person || !(await askYes(`Assign ${count.toLocaleString("en-IN")} companies to ${person.name}? Anyone they are assigned to now loses them.`, "Assign"))) return;
     start(async () => {
       const r = await assignFiltered(search, who);
       setMessage(r.ok ? { ok: true, text: `${(r.changed ?? 0).toLocaleString("en-IN")} assigned` } : { ok: false, text: r.error });
@@ -32,7 +33,7 @@ export function AssignShown({ search, count, people }: { search: Record<string, 
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-[0.84rem] text-muted">Assign all {count.toLocaleString("en-IN")} to</span>
       <People people={people} value={who} onChange={setWho} empty="Choose a person" />
-      <button type="button" className={button} disabled={!who || pending || count === 0} onClick={go}>{pending ? "Assigning…" : "Assign"}</button>
+      <button type="button" className={button} disabled={!who || pending || count === 0} onClick={() => void go()}>{pending ? "Assigning…" : "Assign"}</button>
       {message && <span role="status" className={"text-[0.82rem] " + (message.ok ? "text-ok" : "text-bad")}>{message.text}</span>}
     </div>
   );

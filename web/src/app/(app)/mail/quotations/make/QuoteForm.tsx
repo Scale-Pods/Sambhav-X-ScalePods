@@ -10,6 +10,7 @@ import type { Past, Stage } from "@/lib/quote/data";
 import { CHOICES, COMPANY, PER, PLURAL, TERMS, UNITS, amountOf, coverHtml, dmy, fileName, head, item, money, num, placed, problems, refOf, subjectOf, totalIsWhole, totalOf, type Company, type Line, type Quote, type Unit } from "@/lib/quote/model";
 import { ComposeHost } from "../../mailbox/Composer";
 import { checkNumber, ratesFor, readMail, saveQuote } from "./actions";
+import { askYes } from "@/lib/ask";
 
 export type Start = {
   id: string | null; quote: Quote; stage: Stage; aside: boolean; by: string | null; revisionOf: string | null; revisedNo: string | null; reason: string | null;
@@ -87,10 +88,10 @@ export function QuoteForm({ start, boxes, writable, canSend }: { start: Start; b
   useEffect(() => { if (!dirty || locked) return; const stop = (e: BeforeUnloadEvent) => e.preventDefault(); window.addEventListener("beforeunload", stop); return () => window.removeEventListener("beforeunload", stop); }, [dirty, locked]);
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf); }, [pdf]);
 
-  function company(c: Company) {
+  async function company(c: Company) {
     if (c === q.company) return;
     const own = JSON.stringify(q.terms) === JSON.stringify(TERMS[q.company]);
-    if (!own && !window.confirm(`Change to ${COMPANY[c].name}? The terms will be replaced by that company's own.`)) return;
+    if (!own && !(await askYes(`Change to ${COMPANY[c].name}? The terms will be replaced by that company's own.`, "Change"))) return;
     setQ((o) => ({ ...o, company: c, terms: TERMS[c] })); setDirty(true);
   }
 
@@ -113,7 +114,7 @@ export function QuoteForm({ start, boxes, writable, canSend }: { start: Start; b
   const missing = problems(quote);
   async function prepare() {
     if (missing.length) { setMsg({ ok: false, text: missing.slice(0, 3).join(". ") + "." }); return; }
-    if (seen.used.length && !window.confirm(`Number ${q.no} is already in the mail “${seen.used[0].subject.slice(0, 90)}” (${seen.used[0].day}). Use it all the same?`)) return;
+    if (seen.used.length && !(await askYes(`Use number ${q.no} again? It is already in the mail “${seen.used[0].subject.slice(0, 90)}” (${seen.used[0].day}).`, "Use it"))) return;
     setBusy("mail"); setMsg(null);
     try {
       const saved = locked ? id : await save();

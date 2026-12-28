@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { PRESETS } from "@/lib/connect/presets";
 import type { Connector } from "@/lib/connect/store";
 import { connectPreset, disconnect, limitConnector, refreshFunctions, switchConnector, type Result } from "./actions";
+import { askYes } from "@/lib/ask";
 
 const field = "w-full rounded-md border border-line bg-field px-2.5 py-1.5 text-[0.88rem] text-ink";
 const btn = "rounded-md bg-brand px-3 py-1.5 text-[0.85rem] font-medium text-white hover:bg-brand-dark disabled:opacity-50";
@@ -30,7 +31,7 @@ function Connected({ c }: { c: Connector }) {
       <div className="flex flex-wrap gap-2">
         <button type="button" className={c.enabled ? plain : btn} disabled={busy} onClick={() => run(() => switchConnector(c.id, !c.enabled))}>{c.enabled ? "Switch off" : "Switch on"}</button>
         <button type="button" className={plain} disabled={busy} onClick={() => run(() => refreshFunctions(c.id))}>Check again</button>
-        <button type="button" className={plain} disabled={busy} onClick={() => { if (window.confirm(`Remove ${c.name} and its saved key?`)) run(() => disconnect(c.id)); }}>Remove</button>
+        <button type="button" className={plain} disabled={busy} onClick={async () => { if (await askYes(`Remove ${c.name} and its saved key?`, "Remove", true)) run(() => disconnect(c.id)); }}>Remove</button>
       </div>
       {note}
     </div>

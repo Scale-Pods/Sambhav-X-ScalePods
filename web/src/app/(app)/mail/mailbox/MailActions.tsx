@@ -8,6 +8,7 @@ import { buildInit, draftInit, openCompose, type CtxMsg } from "@/lib/mail/compo
 import type { MailClue } from "@/lib/mail/remind";
 import { threadAction, type ThreadAction } from "./actions";
 import { RemindPanel } from "./RemindPanel";
+import { askText, askYes } from "@/lib/ask";
 
 const btn = "inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[0.82rem] font-medium hover:bg-surface disabled:opacity-50";
 
@@ -37,6 +38,11 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
   }
   const act = (a: ThreadAction) => start(async () => { setErr(null); const r = await threadAction(mb, threadId, a); if (!r.ok) { setErr(r.error); return; } if (a === "unread") { setRead(false); row(threadId)?.removeAttribute("data-read"); } router.refresh(); });
 
+  async function aiReply(to: CtxMsg) {
+    const ins = await askText("Reply with AI", "Write the reply", { label: "What should the reply say?", placeholder: "For example: we can deliver by Friday, payment 30 days", long: true, emptyYes: "Suggest a reply" }, "Leave it empty and the AI suggests one. You read and change it before anything is sent.");
+    if (ins !== null) openCompose({ ...buildInit("reply", mb, address, to, threadId), assist: ins });
+  }
+
   // opening a conversation marks it read, as Gmail does. Its line in the list is changed here: loading the whole page again for it doubled what each mail cost.
   useEffect(() => {
     if (!writable || !unread || done.current) return;
@@ -62,7 +68,7 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
           <button type="button" className={btn} onClick={() => openCompose(buildInit("reply", mb, address, last, threadId))}><Reply className="h-4 w-4" />Reply</button>
           <button type="button" className={btn} onClick={() => openCompose(buildInit("replyall", mb, address, last, threadId))}><ReplyAll className="h-4 w-4" />Reply all</button>
           <button type="button" className={btn} onClick={() => openCompose(buildInit("forward", mb, address, last, threadId))}><Forward className="h-4 w-4" />Forward</button>
-          <button type="button" className={btn} title="The AI writes a reply for you to check" onClick={() => { const ins = window.prompt("What should the reply say? Leave empty to let the AI suggest one."); if (ins !== null) openCompose({ ...buildInit("reply", mb, address, last, threadId), assist: ins.trim() }); }}><Sparkles className="h-4 w-4 text-brand" />AI reply</button>
+          <button type="button" className={btn} title="The AI writes a reply for you to check" onClick={() => void aiReply(last)}><Sparkles className="h-4 w-4 text-brand" />AI reply</button>
         </>}
         {summariseBtn}
         {last && remind && <button type="button" className={btn + (reminding ? " border-brand text-brand" : "")} aria-expanded={reminding} onClick={() => setReminding(!reminding)} title="Payment reminder: send this customer their overdue invoices, in this conversation"><BellRing className="h-4 w-4 text-brand" />Reminder</button>}
@@ -74,9 +80,9 @@ export function MailActions({ mb, address, threadId, last, draft, draftId, starr
         {inInbox ? <button type="button" disabled={busy} className={btn} onClick={() => act("archive")} title="Archive" aria-label="Archive"><Archive className="h-4 w-4" /></button>
           : !trashed && !spam && <button type="button" disabled={busy} className={btn} onClick={() => act("inbox")} title="Move to the Inbox"><Inbox className="h-4 w-4" />Move to Inbox</button>}
         {trashed ? <button type="button" disabled={busy} className={btn} onClick={() => act("untrash")}><Undo2 className="h-4 w-4" />Restore from Trash</button>
-          : <button type="button" disabled={busy} className={btn} onClick={() => { if (window.confirm("Move this conversation to Trash? It stays there for 30 days.")) act("trash"); }} title="Move to Trash"><Trash2 className="h-4 w-4" /></button>}
+          : <button type="button" disabled={busy} className={btn} onClick={async () => { if (await askYes("Move this conversation to Trash? It stays there for 30 days.", "Move to Trash", true)) act("trash"); }} title="Move to Trash"><Trash2 className="h-4 w-4" /></button>}
         {spam ? <button type="button" disabled={busy} className={btn} onClick={() => act("notspam")}>Not spam</button>
-          : <button type="button" disabled={busy} className={btn} onClick={() => { if (window.confirm("Report this conversation as spam?")) act("spam"); }} title="Report spam"><ShieldAlert className="h-4 w-4" /></button>}
+          : <button type="button" disabled={busy} className={btn} onClick={async () => { if (await askYes("Report this conversation as spam? It moves to the Spam folder.", "Report spam", true)) act("spam"); }} title="Report spam"><ShieldAlert className="h-4 w-4" /></button>}
       </div>
       {err && <p className="text-[0.82rem] text-bad">{err}</p>}
       {reminding && last && remind && <RemindPanel clue={remind} reply={() => buildInit("replyall", mb, address, last, threadId)} onClose={() => setReminding(false)} />}

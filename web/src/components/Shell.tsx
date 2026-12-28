@@ -13,6 +13,7 @@ import { MillMailBell } from "./MillMailNav";
 import { MobileMenu } from "./MobileMenu";
 import { UserChip } from "./UserChip";
 import { ViewToggle } from "./ViewToggle";
+import { AskBox } from "./AskBox";
 import { UndoToasts } from "./UndoToasts";
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -87,6 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <PhoneTables />
       </div>
       <Suspense fallback={null}><UndoToasts /></Suspense>
+      <AskBox />
     </div>
   );
 }

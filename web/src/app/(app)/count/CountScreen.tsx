@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { CheckCircle2, CircleAlert, Lock, MapPin, Plus, Trash2 } from "lucide-react";
 import { closeCount, recordCountLine, rejectCountLine, searchPlates, type CountResult, type Plate } from "./actions";
+import { askYes } from "@/lib/ask";
 
 export type Line = {
   id: string; ident: string; match_status: string; weight_kg: string; pieces: string | null; books_kg: string | null;
@@ -129,7 +130,7 @@ export function CountScreen({ sessionId, book, lines, canClose, canCount }: { se
         )}
         {canClose && (
           <div className="border-t border-line p-4">
-            <button type="button" disabled={pending} onClick={() => { if (confirm("Close this count? Nobody can add entries after this. It goes to review.")) start(async () => { const r = await closeCount(sessionId); if (!r.ok) setError(r.error); }); }} className="flex w-full items-center justify-center gap-2 rounded-lg border border-line py-3 font-semibold text-ink hover:bg-surface">
+            <button type="button" disabled={pending} onClick={async () => { if (await askYes("Close this count? Nobody can add entries after this. It goes to review.", "Close the count")) start(async () => { const r = await closeCount(sessionId); if (!r.ok) setError(r.error); }); }} className="flex w-full items-center justify-center gap-2 rounded-lg border border-line py-3 font-semibold text-ink hover:bg-surface">
               <Lock className="h-4 w-4" /> Close this count
             </button>
           </div>

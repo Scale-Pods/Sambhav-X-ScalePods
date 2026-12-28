@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { postChallan, unpostChallan, type PostLineIn } from "./actions";
+import { askYes } from "@/lib/ask";
 
 export type PostOption = { id: string; text: string };
 export type PostLine = { n: number; label: string; pieces: string; balance: string; verdict: string; options: PostOption[]; lot: string; kg: number | null; warn: string[] };
@@ -28,11 +29,11 @@ export function ChallanPostPanel({ id, lines, canDecide }: { id: string; lines: 
   const plates = lot.filter(moves).length;
   const recorded = lot.filter((x) => x.startsWith(REC)).length;
 
-  function post() {
+  async function post() {
     const payload: PostLineIn[] = lines.map((l, i) => lot[i] === SUPPLY ? { n: l.n, lot_id: null, pieces: Number(pcs[i]) || 0, weight_kg: Number(kg[i]) || 0 }
       : lot[i].startsWith(REC) ? { n: l.n, lot_id: lot[i].slice(REC.length), recorded: true, pieces: Number(pcs[i]) || 0, weight_kg: Number(kg[i]) || 0 }
       : { n: l.n, lot_id: lot[i], pieces: Number(pcs[i]) || 0, weight_kg: Number(kg[i]) || 0 });
-    if (!window.confirm(`Post this challan?\n\n${plates} plate line${plates === 1 ? "" : "s"}, about ${fmt(totalKg)} kg go out of stock${recorded ? `.\n${recorded} line${recorded === 1 ? " is" : "s are"} already in the stock book: only recorded, nothing moves` : ""}.\nYou can take it back afterwards.`)) return;
+    if (!(await askYes(`Post this challan?\n${plates} plate line${plates === 1 ? "" : "s"}, about ${fmt(totalKg)} kg go out of stock${recorded ? `.\n${recorded} line${recorded === 1 ? " is" : "s are"} already in the stock book: only recorded, nothing moves` : ""}.\nYou can take it back afterwards.`, "Post the challan"))) return;
     setMsg(null);
     start(async () => {
       const r = await postChallan(id, payload);

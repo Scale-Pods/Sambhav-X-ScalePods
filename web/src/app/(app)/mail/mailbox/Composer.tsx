@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bold, Italic, Link2, List, ListOrdered, Loader2, Maximize2, Minimize2, Minus, Paperclip, PenSquare, Send, Sparkles, Trash2, Underline, Undo2, X } from "lucide-react";
+import { offerUndo } from "@/lib/undo";
 import { COMPOSE_EVENT, openCompose, type ComposeInit } from "@/lib/mail/compose";
+import { askText, askYes, tell } from "@/lib/ask";
 
 const MAX_BYTES = 3_500_000;
 const box = "w-full border-b border-line bg-transparent px-3 py-1.5 text-[0.9rem] outline-none";
@@ -56,9 +58,9 @@ export function ComposeHost({ canSend, onDone }: { canSend: boolean; onDone?: (s
   const autoDone = useRef<ComposeInit | null>(null);
 
   useEffect(() => {
-    const on = (e: Event) => {
+    const on = async (e: Event) => {
       const d = (e as CustomEvent<ComposeInit>).detail;
-      if (init && dirty && !window.confirm("Replace the mail you are writing?")) return;
+      if (init && dirty && !(await askYes("Replace the mail you are writing? What you wrote will be lost.", "Replace it", true))) return;
       pending.current = d.html;
       setAi(""); setAiMsg(null); setUndo(null); setHasText(false);
       setInit(d); setTo(d.to); setCc(d.cc); setBcc(d.bcc); setSubject(d.subject); setShowCc(Boolean(d.cc || d.bcc)); setFiles(d.files ?? []); setDraftId(d.draftId); setMsg(null); setSmall(false); setLarge(Boolean(d.reminder)); setDirty(false);
@@ -121,7 +123,17 @@ export function ComposeHost({ canSend, onDone }: { canSend: boolean; onDone?: (s
   }, [init, runAi]);
 
   const cmd = (c: string, v?: string) => { editor.current?.focus(); document.execCommand(c, false, v); setDirty(true); };
-  const addLink = () => { const u = window.prompt("Link address (https://...)"); if (u && /^(https?:\/\/|mailto:)/i.test(u.trim())) cmd("createLink", u.trim()); };
+  const addLink = async () => {
+    const sel = window.getSelection(), at = sel?.rangeCount && editor.current?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null; // the words that become the link: the question takes the cursor away
+    if (!at || at.collapsed) { await tell("Select the words first", "Mark the words in your mail that should become the link, then press the link button."); return; }
+    const u = await askText("Add a link", "Add the link", { label: "Link address", placeholder: "https://…" });
+    if (!u) return;
+    const url = /^(https?:\/\/|mailto:)/i.test(u) ? u : /^[^\s:/]+\.[^\s:]+$/.test(u) ? `https://${u}` : null;
+    if (!url) { await tell("That is not a web address", "A link starts with https:// or is an address like www.sambhavpipes.com."); return; }
+    editor.current?.focus();
+    const now = window.getSelection(); now?.removeAllRanges(); now?.addRange(at);
+    cmd("createLink", url);
+  };
   const attach = (list: FileList | null) => {
     if (!list) return;
     const next = [...files, ...Array.from(list)];
@@ -151,18 +163,18 @@ export function ComposeHost({ canSend, onDone }: { canSend: boolean; onDone?: (s
       if (!r.ok || !j.ok) { setMsg({ ok: false, text: j.error ?? "It could not be done." }); return; }
       if (action === "draft") { if (j.draftId) setDraftId(j.draftId); setDirty(false); setMsg({ ok: true, text: "Saved as a draft." }); router.refresh(); onDone?.(false); return; }
       setInit(null); setDirty(false); router.refresh();
-      window.alert("Message sent.");
+      offerUndo({ label: "Message sent" });
       onDone?.(true);
     } catch { setMsg({ ok: false, text: "The connection failed. Please try again." }); } finally { setBusy(null); }
   }
   async function discard() {
     if (!init) return;
-    if (dirty || draftId) { if (!window.confirm(draftId ? "Delete this draft?" : "Discard this mail?")) return; }
+    if ((dirty || draftId) && !(await askYes(draftId ? "Delete this draft?" : "Discard this mail? What you wrote will be lost.", draftId ? "Delete" : "Discard", true))) return;
     if (draftId) { await fetch("/api/mail/send", { method: "POST", body: form("discard") }).catch(() => {}); router.refresh(); }
     setInit(null); setDirty(false);
   }
-  function close() {
-    if (dirty && !window.confirm("Close without saving? What you wrote will be lost. Use “Save draft” to keep it.")) return;
+  async function close() {
+    if (dirty && !(await askYes("Close without saving? What you wrote will be lost. Use “Save draft” to keep it.", "Close without saving", true))) return;
     setInit(null); setDirty(false);
   }
 
@@ -173,7 +185,7 @@ export function ComposeHost({ canSend, onDone }: { canSend: boolean; onDone?: (s
         <button type="button" onClick={() => setSmall((s) => !s)} className="flex-1 truncate text-left text-[0.9rem] font-semibold">{subject.trim() ? `${init.title}: ${subject}` : init.title}</button>
         <button type="button" onClick={() => setSmall((s) => !s)} className="rounded p-1 hover:bg-white/10" aria-label="Minimise"><Minus className="h-4 w-4" /></button>
         {!small && <button type="button" onClick={() => setLarge(!large)} className="hidden rounded p-1 hover:bg-white/10 sm:block" aria-label={large ? "Smaller window" : "Larger window"} title={large ? "Smaller window" : "Larger window"}>{large ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>}
-        <button type="button" onClick={close} className="rounded p-1 hover:bg-white/10" aria-label="Close"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={() => void close()} className="rounded p-1 hover:bg-white/10" aria-label="Close"><X className="h-4 w-4" /></button>
       </div>
       {!small && (
         <>
@@ -224,7 +236,7 @@ export function ComposeHost({ canSend, onDone }: { canSend: boolean; onDone?: (s
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => cmd("underline")} className="rounded p-1.5 hover:bg-surface" aria-label="Underline"><Underline className="h-4 w-4" /></button>
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => cmd("insertUnorderedList")} className="rounded p-1.5 hover:bg-surface" aria-label="Bulleted list"><List className="h-4 w-4" /></button>
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => cmd("insertOrderedList")} className="rounded p-1.5 hover:bg-surface" aria-label="Numbered list"><ListOrdered className="h-4 w-4" /></button>
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={addLink} className="rounded p-1.5 hover:bg-surface" aria-label="Link"><Link2 className="h-4 w-4" /></button>
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void addLink()} className="rounded p-1.5 hover:bg-surface" aria-label="Link"><Link2 className="h-4 w-4" /></button>
             <label className="cursor-pointer rounded p-1.5 hover:bg-surface" title="Attach files" aria-label="Attach files"><Paperclip className="h-4 w-4" /><input type="file" multiple className="hidden" onChange={(e) => { attach(e.target.files); e.target.value = ""; }} /></label>
             <button type="button" onClick={() => void discard()} className="ml-auto rounded p-1.5 text-muted hover:bg-surface hover:text-bad" aria-label="Discard" title="Discard"><Trash2 className="h-4 w-4" /></button>
           </div>

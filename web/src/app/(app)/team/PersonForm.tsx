@@ -8,6 +8,7 @@ import { AREAS, ROLE_AREAS, ROLES } from "@/lib/access";
 import type { Area, Person, Place } from "@/lib/team";
 import { shownId } from "@/lib/userId";
 import { removeLogin, savePerson, setPassword, type Result } from "./actions";
+import { askYes } from "@/lib/ask";
 
 const box = "w-full rounded-md border border-line bg-field px-2.5 py-2 text-[0.92rem] text-ink";
 const label = "block text-[0.82rem] font-medium text-muted";
@@ -106,7 +107,7 @@ export function PersonForm({ person, places, self }: { person: Person | null; pl
               <span className="w-full sm:w-72"><Secret value={password} onChange={setPass} placeholder="New password" name="New password" /></span>
               <button type="button" disabled={pending || !password} className={plain} onClick={() => start(async () => { const r = await setPassword(person!.id, password); said(r); if (r.ok) setPass(""); })}>Set new password</button>
               {!self && <button type="button" disabled={pending} className="rounded-md px-3 py-2 text-[0.86rem] font-semibold text-bad hover:bg-bad-soft disabled:opacity-60"
-                onClick={() => { if (confirm(`Remove the login of ${person!.full_name}? They can be given a new one later.`)) start(async () => { said(await removeLogin(person!.id)); router.refresh(); }); }}>Remove login</button>}
+                onClick={async () => { if (await askYes(`Remove the login of ${person!.full_name}? They can be given a new one later.`, "Remove login", true)) start(async () => { said(await removeLogin(person!.id)); router.refresh(); }); }}>Remove login</button>}
             </div>
           </div>
         )}

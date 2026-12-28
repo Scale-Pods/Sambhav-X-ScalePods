@@ -6,6 +6,7 @@ import { Archive, RotateCcw } from "lucide-react";
 import { archiveRows, restoreRows, selectAll, undoArchive } from "@/lib/archive/actions";
 import type { ArchiveKind, Item, ListName } from "@/lib/archive/types";
 import { offerUndo } from "@/lib/undo";
+import { askYes } from "@/lib/ask";
 
 type Ctx = { has: (ref: string) => boolean; toggle: (item: Item) => void };
 const SelectionContext = createContext<Ctx | null>(null);
@@ -53,12 +54,12 @@ export function Selection({ kind, page, total, list, noun, children }: { kind: A
     set(new Map(r.items.map((i) => [i.ref, i])));
   });
 
-  const act = () => {
+  const act = async () => {
     const chosen = [...picked.values()];
     const question = restore
       ? `Restore ${chosen.length} to where they were?`
       : `Archive ${chosen.length} ${noun}? They leave this list${MONEY.includes(kind as ArchiveKind) ? " and its totals" : ""}. Nothing is deleted, and you can restore them from Archived.`;
-    if (!confirm(question)) return;
+    if (!(await askYes(question, restore ? "Restore" : "Archive"))) return;
     start(async () => {
       setError("");
       if (restore) {
@@ -94,7 +95,7 @@ export function Selection({ kind, page, total, list, noun, children }: { kind: A
       {picked.size > 0 && (
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 border-t border-line bg-card px-4 py-3 text-[0.9rem] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] sm:px-5">
           <span className="font-semibold">{picked.size.toLocaleString("en-IN")} selected</span>
-          <button type="button" disabled={busy} onClick={act} className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-1.5 font-semibold text-white hover:bg-brand-dark disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => void act()} className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-1.5 font-semibold text-white hover:bg-brand-dark disabled:opacity-60">
             {restore ? <RotateCcw className="h-4 w-4" /> : <Archive className="h-4 w-4" />} {busy ? "Working…" : restore ? "Restore selected" : "Archive selected"}
           </button>
           <button type="button" disabled={busy} className={plain} onClick={() => set(NONE)}>Clear</button>

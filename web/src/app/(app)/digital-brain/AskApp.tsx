@@ -10,6 +10,7 @@ import { ModelPrices } from "@/components/ModelPrices";
 import { BRAIN_SKILLS } from "@/lib/ask/skills";
 import { SaveToLibrary } from "./SaveToLibrary";
 import { Markdown, type RefLink } from "./Markdown";
+import { askText, askYes, tell } from "@/lib/ask";
 
 type ModelKey = string; // a model's API id (lib/ask/models.ts)
 type Chat = { id: string; title: string; pinned: boolean; model: ModelKey; scope: string; origin?: string; project_id?: string | null; updated_at: string };
@@ -361,7 +362,7 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
     await loadChats();
   }
   async function removeChat(id: string) {
-    if (!window.confirm("Delete this chat?")) return;
+    if (!(await askYes("Delete this chat?", "Delete", true))) return;
     await fetch(`/api/ask/chats/${id}`, { method: "DELETE" }).catch(() => {});
     if (activeId === id) newChat();
     await loadChats();
@@ -380,7 +381,7 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
     setPbusy(false);
   }
   async function removeProject(id: string) {
-    if (!window.confirm("Delete this project? Its chats are kept and move back to the plain list.")) return;
+    if (!(await askYes("Delete this project? Its chats are kept and move back to the plain list.", "Delete", true))) return;
     await fetch(`/api/ask/projects/${id}`, { method: "DELETE" }).catch(() => {});
     if (newIn === id) setNewIn(null);
     setPform(null);
@@ -439,10 +440,10 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
   }, []);
 
   async function saveQuestion(m: Msg) {
-    const title = window.prompt("Name for this saved question", m.content.slice(0, 60));
+    const title = await askText("Save this question", "Save", { label: "Name for this saved question", value: m.content.slice(0, 60) });
     if (title === null) return;
     const r = await fetch("/api/ask/saved", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, question: m.content, model, scope }) });
-    if (!r.ok) window.alert(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "It could not be saved.");
+    if (!r.ok) await tell("The question was not saved", ((await r.json().catch(() => ({}))) as { error?: string }).error);
     await loadSaved();
   }
   async function removeSaved(id: string) {
@@ -461,7 +462,7 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
     const c = el.cloneNode(true) as HTMLElement;
     c.querySelectorAll(".no-print").forEach((n) => n.remove());
     const w = window.open("", "_blank");
-    if (!w) { window.alert("Allow pop-ups for this site to print or save as PDF."); return; }
+    if (!w) { void tell("The print page was blocked", "Allow pop-ups for this site in the browser, then press Print again."); return; }
     const q = document.createElement("p"); q.className = "q"; q.textContent = questionFor(m);
     const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date());
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><base href="${window.location.origin}/"><title>${fileStem(questionFor(m))}</title><style>

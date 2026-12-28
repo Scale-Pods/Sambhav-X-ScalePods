@@ -6,6 +6,7 @@ import { Archive, RotateCcw } from "lucide-react";
 import { archiveRows, restoreRows, undoArchive } from "@/lib/archive/actions";
 import type { ArchiveKind, Item } from "@/lib/archive/types";
 import { offerUndo } from "@/lib/undo";
+import { askYes } from "@/lib/ask";
 
 const error_ = "max-w-[16rem] text-right text-[0.78rem] text-bad";
 
@@ -18,8 +19,8 @@ export function ArchiveOne({ kind, item, label }: { kind: ArchiveKind; item: Ite
     <span className="inline-flex flex-col items-end">
       <button type="button" disabled={pending} aria-label={label ? undefined : `Archive ${item.label}`} title={label ? undefined : "Archive"}
         className={"inline-flex items-center gap-1.5 font-medium disabled:opacity-60 " + (label ? "text-[0.84rem] text-muted hover:text-ink hover:underline" : "rounded-md p-1.5 text-muted hover:bg-surface hover:text-ink")}
-        onClick={() => {
-          if (!confirm(`Archive ${item.label}? It leaves this list and can be restored from Archived.`)) return;
+        onClick={async () => {
+          if (!(await askYes(`Archive ${item.label}? It leaves this list and can be restored from Archived.`, "Archive"))) return;
           start(async () => {
             const r = await archiveRows(kind, [item]);
             if (!r.ok) return setError(r.error);
