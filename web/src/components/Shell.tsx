@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { Factory, FileSpreadsheet, FileText, Home, Layers, ListChecks, PackageSearch, Plug, Search, ShieldAlert, Sparkles, Table2, TrendingUp } from "lucide-react";
+import { Factory, FolderArchive, FileSpreadsheet, FileText, Home, Layers, ListChecks, PackageSearch, Plug, Search, ShieldAlert, Sparkles, Table2, TrendingUp } from "lucide-react";
 import { Logo } from "./Logo";
 import { BusinessNav } from "./BusinessNav";
 import { NavLink } from "./NavLink";
@@ -34,6 +34,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <NavLink href="/plates"><Layers className={icon} />Plates</NavLink>
               <NavLink href="/stock-check"><PackageSearch className={icon} />Stock check</NavLink>
               <NavLink href="/mill-orders"><Factory className={icon} />Mill orders</NavLink>
+              <NavLink href="/library"><FolderArchive className={icon} />Dumping ground</NavLink>
             </div>
             <Suspense fallback={null}><BusinessNav /></Suspense>
             <div className="flex flex-col gap-1">

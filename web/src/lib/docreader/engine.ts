@@ -29,12 +29,12 @@ async function jpeg(input: Buffer, turn = 0): Promise<Anthropic.ImageBlockParam>
   return { type: "image", source: { type: "base64", media_type: "image/jpeg", data: buf.toString("base64") } };
 }
 
-export async function toBlocks(bytes: Buffer, mime: string, turn = 0): Promise<{ blocks: Anthropic.ImageBlockParam[]; pages: number }> {
+export async function toBlocks(bytes: Buffer, mime: string, turn = 0, maxPages = MAX_PAGES): Promise<{ blocks: Anthropic.ImageBlockParam[]; pages: number }> {
   if (mime === "application/pdf") {
     const doc = mupdf.Document.openDocument(bytes, "application/pdf");
     const pages = doc.countPages();
     const blocks: Anthropic.ImageBlockParam[] = [];
-    for (let i = 0; i < Math.min(pages, MAX_PAGES); i++) {
+    for (let i = 0; i < Math.min(pages, maxPages); i++) {
       const pix = doc.loadPage(i).toPixmap(mupdf.Matrix.scale(110 / 72, 110 / 72), mupdf.ColorSpace.DeviceRGB, false, true);
       blocks.push(await jpeg(Buffer.from(pix.asPNG()), turn));
     }
@@ -64,12 +64,12 @@ export async function callModel(stage: "first" | "second", blocks: Anthropic.Ima
 }
 
 /** The text layer of the first pages of a digital PDF (exact characters for identifiers); "" for scans and photos. */
-export function pdfText(bytes: Buffer, mime: string, maxChars = 7000): string {
+export function pdfText(bytes: Buffer, mime: string, maxChars = 7000, maxPages = MAX_PAGES): string {
   if (mime !== "application/pdf") return "";
   try {
     const doc = mupdf.Document.openDocument(bytes, "application/pdf");
     let out = "";
-    for (let i = 0; i < Math.min(doc.countPages(), MAX_PAGES) && out.length < maxChars; i++) out += doc.loadPage(i).toStructuredText("preserve-whitespace").asText() + "\n";
+    for (let i = 0; i < Math.min(doc.countPages(), maxPages) && out.length < maxChars; i++) out += doc.loadPage(i).toStructuredText("preserve-whitespace").asText() + "\n";
     const text = out.replace(/[ \t]+/g, " ").trim().slice(0, maxChars);
     // some PDFs carry a text layer of private-use glyph codes (an embedded font without a mapping): that is noise, not text, so it is not sent
     const odd = (text.match(/[-�]/g) ?? []).length;
@@ -144,6 +144,18 @@ async function readFamily(docId: string, fam: "invoice" | "mtc" | "challan", blo
   const c2 = [...checkOf(second.read), ...extra, { field: "second_read", level: "info" as const, message: `Read again by a stronger model because: ${again.why.join("; ")}.` }];
   await saveFamily(docId, fam, "second", second, c2, true);
   return { ok: true as const, second: true, usd: first.usd + second.usd };
+}
+
+/** A mill certificate that is only being stored (not reviewed): the same two-step read, handed back instead of saved against a document. */
+export async function readCertificate(blocks: Anthropic.ContentBlockParam[], note: string, text: string): Promise<{ read: MtcRead; checks: Check[]; reads: { model: string; input: number; output: number; usd: number }[] }> {
+  const cfg: Cfg = { system: MTC_SYSTEM, schema: MTC_SCHEMA, maxTokens: 8000 };
+  const images = blocks as Anthropic.ImageBlockParam[];
+  const usage = (r: Run<unknown>) => ({ model: r.model, input: r.input, output: r.output, usd: r.usd });
+  const first = await callFamily<MtcRead>("first", cfg, images, note, text);
+  const c1 = runMtcChecks(first.read);
+  if (!needsSecondReadFamily({ ...first.read, family: "mtc" } as FamilyRead, c1).yes) return { read: first.read, checks: c1, reads: [usage(first)] };
+  const second = await callFamily<MtcRead>("second", cfg, images, note, text);
+  return { read: second.read, checks: runMtcChecks(second.read), reads: [usage(first), usage(second)] };
 }
 
 async function save(docId: string, stage: "first" | "second", run: Run, checks: Check[], final: boolean) {

@@ -24,6 +24,7 @@ const PAGES: { prefix: string; title: string; scope: string; ask: string[] }[] =
   { prefix: "/mail", title: "Mail and leads", scope: "mail", ask: ["Any new leads this week?", "Which quotes have had no follow-up?"] },
   { prefix: "/tally/invoices", title: "Tally invoices", scope: "tally", ask: ["Which invoices have no PO on file?", "Which invoices are missing certificates?"] },
   { prefix: "/tally", title: "Tally", scope: "tally", ask: ["Is Tally connected and when was the last sync?", "What do customers owe us in Tally?"] },
+  { prefix: "/library", title: "Dumping ground", scope: "documents", ask: ["Which mill test certificates do we have?", "What is in the newest stored files?"] },
   { prefix: "/documents", title: "Documents", scope: "documents", ask: ["Which documents are waiting for review?"] },
   { prefix: "/drafts", title: "Drafts", scope: "documents", ask: ["Which drafts are still open?"] },
   { prefix: "/sheets", title: "Sheet view", scope: "sheets", ask: ["Find this text in the sheets"] },

@@ -8,6 +8,7 @@ import { plateSheetLink } from "../highlightLinks";
 import { getForecastingSnapshot, type CompanyFilter, type TargetMode } from "../forecasting";
 import { getConnectorsStatus } from "../connectors";
 import { CONNECTOR_TOOLS } from "./connectorTools";
+import { libraryFile, librarySearch } from "./libraryTools";
 
 // The only things the Ask box may do: fixed, read-only lookups. The AI picks one and fills in its few parameters; it never writes SQL.
 // Every lookup runs as the signed-in person (the database's row rules still apply) and returns a small, trimmed set of rows.
@@ -81,6 +82,7 @@ const PAGES: AppPage[] = [
   { path: "/plates", title: "Plates", what: "every plate with heat and plate number, filters, plate history", who: "all" },
   { path: "/stock-check", title: "Stock check", what: "do we have this plate: type grade and size", who: "all" },
   { path: "/mill-orders", title: "Mill orders", what: "what was ordered from the mills and what has arrived; vehicle weights", who: "all" },
+  { path: "/library", title: "Dumping ground", what: "the document library: store and find mill test certificates (MTC) and any other file", who: "docs" },
   { path: "/documents", title: "Documents", what: "upload a PO, enquiry, vendor invoice or mill certificate to be read and confirmed", who: "docs" },
   { path: "/drafts", title: "Drafts", what: "orders and enquiries confirmed from documents, waiting to be worked on", who: "docs" },
   { path: "/orders", title: "Orders and dispatch", what: "customer orders, open and late orders", who: "admin" },
@@ -494,6 +496,20 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "library_search",
+    who: "docs",
+    description: "The dumping ground (document library): mill test certificates (MTC) and other files people have stored, read by AI. Use it for any request for an MTC, a test certificate, the certificate of a heat or plate, or a stored file or PDF (\"get me the MTC\", \"send the PDF\", \"do we have the certificate for heat X\"), and for questions about what stored files say. `text` is words that must all be in the file: a certificate, heat or plate number, a grade, a mill, a name. Leave it out to list the newest.",
+    schema: { type: "object", properties: { text: P, store: { type: "string", enum: ["mtc", "other"] }, limit: N } },
+    run: librarySearch,
+  },
+  {
+    name: "library_file",
+    who: "docs",
+    description: "Everything read from one file of the dumping ground (give the id from library_search): for a certificate every item row with heat, plate, size and weight, and the start of the file's own text. Use it when the question is about what a stored file says.",
+    schema: { type: "object", properties: { id: P }, required: ["id"] },
+    run: libraryFile,
+  },
+  {
     name: "documents_search",
     who: "docs",
     description: "Uploaded documents (POs, enquiries) and their review status, with what was read: buyer, number, date, total.",
@@ -690,7 +706,7 @@ const SCOPE_OF: Record<string, Scope> = {
   orders_search: "orders", order_detail: "orders", dispatch_search: "orders",
   receivables: "money", payables: "money", invoices_search: "money", payments_search: "money",
   leads_mail_quotes: "mail", tally_voucher: "tally", tally_party: "tally", invoice_trail: "tally", paperwork_gaps: "tally",
-  documents_search: "documents", drafts_search: "documents", count_status: "documents", sheet_search: "sheets", go_to: "all",
+  documents_search: "documents", library_search: "documents", library_file: "documents", drafts_search: "documents", count_status: "documents", sheet_search: "sheets", go_to: "all",
   forecast_stock_cover: "stock", forecast_sales_targets: "money", forecast_business_intel: "all", connectors_and_alerts: "all",
   connector_functions: "all", connector_use: "all",
 };

@@ -8,6 +8,7 @@ import { Bookmark, BookmarkPlus, Check, ChevronDown, Copy, Download, ExternalLin
 import { Badge } from "@/components/ui";
 import { ModelPrices } from "@/components/ModelPrices";
 import { BRAIN_SKILLS } from "@/lib/ask/skills";
+import { SaveToLibrary } from "./SaveToLibrary";
 import { Markdown, type RefLink } from "./Markdown";
 
 type ModelKey = string; // a model's API id (lib/ask/models.ts)
@@ -17,7 +18,7 @@ type Meta = { files?: string[]; sources?: string[]; refs?: RefLink[]; follow_ups
 type Msg = { id: string; role: "user" | "assistant"; content: string; feedback: number | null; meta: Meta | null; created_at?: string; pending?: boolean; status?: string; error?: string };
 
 type Saved = { id: string; title: string; question: string; model: ModelKey; scope: string };
-type Attached = { name: string; mime: string; data: string; size: number; image: boolean };
+type Attached = { name: string; mime: string; data: string; size: number; image: boolean; file?: File };
 
 const IMAGES = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "avif", "heic", "heif"];
 const SHEETS = ["xlsx", "xlsm", "csv", "tsv"];
@@ -410,7 +411,7 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
         const small = image ? await shrinkImage(f) : null;
         if (small) { data = small.data; size = small.size; outName = name.replace(/\.[^.]+$/, "") + ".jpg"; mime = "image/jpeg"; } else data = await readB64(f);
         if (next.reduce((n, x) => n + x.size, 0) + size > MAX_BYTES) { notes.push(`"${name}" is too large: the files together can be ${MAX_BYTES / 1_000_000} MB at most${image ? "" : ". For a big spreadsheet, attach only the sheet you need as CSV"}.`); continue; }
-        next.push({ name: outName, mime, size, data, image: image && mime.startsWith("image/") });
+        next.push({ name: outName, mime, size, data, image: image && mime.startsWith("image/"), file: f });
       } catch { notes.push(`"${name}" could not be read.`); }
     }
     setFiles(next);
@@ -686,6 +687,18 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
                       {m.meta.confidence === "partly" && <Badge tone="info">Partly answered</Badge>}
                       {(!m.meta.refs || m.meta.refs.length === 0) && m.meta.sources && m.meta.sources.length > 0 && <span>From: {m.meta.sources.join(" · ")}</span>}
                     </div>
+                    {m.meta.refs?.some((r) => r.url.startsWith("/api/library/file/")) && (
+                      <ul className="space-y-1.5">
+                        {m.meta.refs.filter((r) => r.url.startsWith("/api/library/file/")).map((r) => (
+                          <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-[0.86rem]">
+                            <FileText className="h-4 w-4 shrink-0 text-muted" />
+                            <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{r.label}</span>
+                            <a href={r.url} target="_blank" rel="noreferrer" className="rounded-md border border-line px-2.5 py-1 font-semibold text-ink hover:bg-surface">Open</a>
+                            <a href={`${r.url}?download=1`} className="rounded-md bg-brand px-2.5 py-1 font-semibold text-white hover:bg-brand-dark">Download</a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {m.meta.refs && m.meta.refs.length > 0 && (
                       <div className="rounded-lg border border-line bg-surface/50 px-3 py-2">
                         <p className="text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted">Check it here</p>
@@ -780,6 +793,7 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
                 <span className="truncate" title={f.name}>{f.name}</span><span className="shrink-0 text-muted">({f.size >= 1_000_000 ? (f.size / 1_000_000).toFixed(1) + " MB" : Math.max(1, Math.round(f.size / 1000)) + " KB"})</span>
                 <button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} className="shrink-0 rounded text-muted hover:text-bad" aria-label={`Remove ${f.name}`}><X className="h-3 w-3" /></button></span>);
             })}<span className="text-[0.72rem] text-muted">stay on this chat for follow-up questions</span></div>}
+            {canAttach && files.length > 0 && <SaveToLibrary key={files.map((f) => f.name).join("|")} files={files.flatMap((f) => (f.file ? [f.file] : []))} />}
             {reading && <p className="flex items-center gap-1.5 px-1 pb-1 text-[0.78rem] text-muted"><Loader2 className="h-3 w-3 animate-spin" />Reading the files…</p>}
             {fileNote && <p className="px-1 pb-1 text-[0.78rem] text-bad">{fileNote}</p>}
             <div className="mt-1 flex flex-wrap items-center gap-2 px-1">

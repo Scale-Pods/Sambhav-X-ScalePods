@@ -9,6 +9,7 @@ import { Card } from "@/components/ui";
 import { ARCHIVE_PAGE, archivedRows, type ArchivedRow } from "@/lib/archive/list";
 import { KIND_NAMES, orderHref, type Section } from "@/lib/archive/types";
 import { canDecide, currentStaff } from "@/lib/auth";
+import { fileHref } from "@/lib/library/types";
 
 /** What has been archived in one section, with Restore for one row or many. */
 export async function ArchivedList({ section, base, title, searchParams }: { section: Section; base: string; title: string; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -21,7 +22,7 @@ export async function ArchivedList({ section, base, title, searchParams }: { sec
   const search = (sp.q ?? "").trim().slice(0, 80);
   const d = await archivedRows(section, search, Math.max(1, Number(sp.page) || 1));
   const link = linker(base, sp);
-  const href = (r: ArchivedRow) => (r.kind === "order" ? orderHref(r.row_key.split("|")[0], r.row_key) : null);
+  const href = (r: ArchivedRow) => (r.kind === "order" ? orderHref(r.row_key.split("|")[0], r.row_key) : r.kind === "library" ? fileHref(r.row_key) : null);
   const cols: Col<ArchivedRow>[] = [
     { label: "What", cell: (r) => { const to = href(r); return to ? <Link href={to} className="font-semibold text-brand hover:underline">{r.label}</Link> : <span className="font-semibold">{r.label}</span>; }, nowrap: false },
     { label: "Details", cell: (r) => r.detail, nowrap: false },

@@ -94,6 +94,7 @@ TABS: list[tuple[str, str, str]] = [
     ("Orders added in the app", "customer orders typed into the app, one row per item",
      "select o.order_no, o.company, o.order_date, o.client, o.salesperson, o.po_no, o.delivery_location, o.etd, l.sr_no, l.grade, l.size, l.qty, l.unit, l.rate, l.material, l.plot, l.instructions, l.done as sent, o.transporter, o.vehicle_no, o.transport_terms, o.documents, o.people_needed, o.weighing, o.packing, o.loading, o.freight, o.extra_charges, o.tests, o.lab, o.inspection, o.third_party_testing, o.sample_cutting, o.file_name, o.created_at from public.app_orders o join public.app_order_lines l on l.order_id = o.id order by o.seq, l.sr_no"),
     ("Order files", "POs and invoices attached to orders in the app", "select order_no, kind, file_name, created_at from public.order_files order by created_at"),
+    ("Dumping ground", "mill test certificates and other files kept in the app, with what the AI read", "select store, file_name, title, summary, read_status, uploaded_at from public.library_files order by uploaded_at"),
     ("Archived in the app", "what has been taken off the screens, and can be restored",
      "select kind, label, detail, created_at from public.pay_hidden order by created_at"),
     ("Mill invoices", "the mill's invoices entered in the app", "select po_no, invoice_no, invoice_date, vehicle_no, total_kg, file_name, uploaded_at from public.mill_invoices order by uploaded_at"),

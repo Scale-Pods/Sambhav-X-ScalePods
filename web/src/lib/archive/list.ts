@@ -7,6 +7,7 @@ export const SECTION_KINDS: Record<Section, ArchiveKind[]> = {
   payments: ["sales", "purchase", "expense", "receivable", "payable", "gpay", "petty", "brokerage"],
   mill: ["mill_po"],
   documents: ["document"],
+  library: ["library"],
 };
 
 export type ArchivedRow = { id: string; kind: ArchiveKind; row_key: string; label: string | null; detail: string | null; by: string | null; at: string };
