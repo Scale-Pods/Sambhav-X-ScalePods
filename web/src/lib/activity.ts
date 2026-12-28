@@ -1,6 +1,6 @@
 import "server-only";
 import { q, serviceQuery } from "./db";
-import { describe, SECTIONS, type Entry, type SectionKey } from "./activityText";
+import { ARCHIVED, describe, SECTIONS, type Entry, type SectionKey } from "./activityText";
 
 // Who did what (migration 20261231180000_activity). The database records changes made by a signed-in person by itself; logActivity is for the few things the server
 // saves on a person's behalf, where the database cannot know who asked.
@@ -21,11 +21,12 @@ export const activityPeople = () => q<{ id: string; name: string }>(
   `select s.id, s.full_name name from public.staff s where exists (select 1 from public.audit_log a where a.actor_staff_id = s.id) order by s.full_name`);
 
 export async function activity(f: { who?: string; section?: SectionKey; from?: string; to?: string; page: number }) {
-  const tables = f.section ? [...SECTIONS[f.section][1]] : null;
+  // archived rows of every section share one table, so they are matched by what kind of thing was archived
+  const tables = f.section ? [...SECTIONS[f.section][1].filter((t) => t !== "pay_hidden"), ...Object.entries(ARCHIVED).filter(([, [section]]) => section === f.section).map(([kind]) => `archived:${kind}`)] : null;
   // one line per press of a button: everything saved in one go has the same time to the microsecond
   const rows = await q<{ at: string; who: string | null; entries: Entry[] }>(
     `with g as (
-       select a.at, a.actor_staff_id who_id, array_agg(distinct a.table_name) tables,
+       select a.at, a.actor_staff_id who_id, array_agg(distinct case when a.table_name = 'pay_hidden' then 'archived:' || coalesce(a.after_data ->> 'kind', a.before_data ->> 'kind', '') else a.table_name end) tables,
               jsonb_agg(jsonb_build_object('action', a.action, 'table', a.table_name, 'before', a.before_data, 'after', a.after_data) order by a.id) entries
          from public.audit_log a
         where (a.actor_staff_id is not null or (a.action = 'stock_entry_removed' and a.note like 'Test plate%'))

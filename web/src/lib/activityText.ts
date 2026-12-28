@@ -67,18 +67,26 @@ export function facts(e: Entry): string {
   if (s(d.amount)) out.push(`₹${num(d.amount)}`);
   if (e.action === "order_status") add("now", (e.after?.status as string) || "Auto");
   if (e.action === "staff_changed") add("role", d.role);
-  if (e.action === "archived" || e.action === "restored") add("", [s(d.count), s(d.kind).replace(/_/g, " ")].filter(Boolean).join(" "));
+  if (e.action === "archived" || e.action === "restored") { const thing = ARCHIVED[s(d.kind)]?.[1] ?? "row"; if (s(d.count)) out.push(plural(Number(d.count), thing)); }
   add("", d.competitor); add("", d.key); add("", d.note ?? d.message);
   return out.join(" · ").slice(0, 220);
 }
 
-function sectionOf(table: string | null, e: Entry): SectionKey | null {
-  const kind = s(e.after?.kind ?? e.before?.kind);
-  if (table === "pay_hidden") return kind.startsWith("mill") ? "mill" : kind === "library" || kind === "document" ? "documents" : kind === "order" || kind === "trip" ? "orders" : "money";
+/** What was archived, by the archive's own word for it: the section it belongs to and what one of them is called. */
+export const ARCHIVED: Record<string, [SectionKey, string]> = {
+  library: ["documents", "filed document"], document: ["documents", "document"], order: ["orders", "order"], trip: ["orders", "vehicle trip"], mill_po: ["mill", "mill PO"],
+  sales: ["money", "sales invoice"], purchase: ["money", "purchase invoice"], expense: ["money", "expense"], gpay: ["money", "GPay payment"], petty: ["money", "petty cash entry"], brokerage: ["money", "brokerage entry"],
+  receivable: ["money", "receivable"], payable: ["money", "payable"],
+};
+const kindOf = (e: Entry) => s(e.after?.kind ?? e.before?.kind);
+
+function sectionOf(table: string | null, e: Entry, group: Entry[]): SectionKey | null {
+  // a restore does not say what it restored; the rows it took out of the archive do
+  if (table === "pay_hidden") return ARCHIVED[kindOf(e) || kindOf(group.find(kindOf) ?? e)]?.[0] ?? null;
   return (Object.keys(SECTIONS) as SectionKey[]).find((k) => (SECTIONS[k][1] as readonly string[]).includes(table ?? "")) ?? null;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("s") || word.endsWith("x") ? "es" : "s"}`;
+const plural = (n: number, word: string) => `${n} ${n === 1 ? word : word.endsWith("entry") ? word.slice(0, -1) + "ies" : word + (word.endsWith("s") || word.endsWith("x") ? "es" : "s")}`;
 
 /** One press of a button, however many rows it wrote, as one line. */
 export function describe(entries: Entry[]): { section: SectionKey | null; what: string; detail: string } {
@@ -86,7 +94,7 @@ export function describe(entries: Entry[]): { section: SectionKey | null; what: 
   if (named.length) {
     const first = named[0], same = named.filter((e) => e.action === first.action);
     const what = (DONE[first.action] ?? first.action.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())) + (same.length > 1 ? ` (${same.length})` : "");
-    return { section: sectionOf(first.table, first), what, detail: same.slice(0, 3).map(facts).filter(Boolean).join("; ") + (same.length > 3 ? "; …" : "") };
+    return { section: sectionOf(first.table, first, entries), what, detail: same.slice(0, 3).map(facts).filter(Boolean).join("; ") + (same.length > 3 ? "; …" : "") };
   }
   const lead = LEAD.map((t) => entries.find((e) => e.table === t)).find(Boolean) ?? entries[0];
   const same = entries.filter((e) => e.table === lead.table && e.action === lead.action);
@@ -103,5 +111,5 @@ export function describe(entries: Entry[]): { section: SectionKey | null; what: 
   else if (lead.table === "documents" && lead.action === "insert") what = "Uploaded a document";
   else if (lead.table === "exceptions" && status && status !== "open") what = "Settled a review item";
   else what = `${lead.action === "insert" ? "Added" : lead.action === "delete" ? "Removed" : "Changed"} ${same.length > 1 ? plural(same.length, thing) : `${/^[aeiou]/i.test(thing) ? "an" : "a"} ${thing}`}`;
-  return { section: sectionOf(lead.table, lead), what, detail: (same.slice(0, 3).map(facts).filter(Boolean).join("; ") + (same.length > 3 ? "; …" : "") + extra).replace(/^ · /, "") };
+  return { section: sectionOf(lead.table, lead, entries), what, detail: (same.slice(0, 3).map(facts).filter(Boolean).join("; ") + (same.length > 3 ? "; …" : "") + extra).replace(/^ · /, "") };
 }
