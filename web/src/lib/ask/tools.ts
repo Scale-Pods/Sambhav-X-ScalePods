@@ -81,6 +81,7 @@ const PAGES: AppPage[] = [
   { path: "/", title: "Stock overview", what: "stock now, received and sold in a period, charts", who: "all" },
   { path: "/summary", title: "Summary", what: "stock by grade and thickness", who: "all" },
   { path: "/plates", title: "Plates", what: "every plate with heat and plate number, filters, plate history", who: "all" },
+  { path: "/stock-check/offer", title: "Offer list", what: "paste or upload a customer enquiry and see line by line what can be offered", who: "all" },
   { path: "/stock-check", title: "Stock check", what: "do we have this plate: type grade and size", who: "all" },
   { path: "/mill-orders", title: "Mill orders", what: "what was ordered from the mills and what has arrived; vehicle weights", who: "all" },
   { path: "/library", title: "Dumping ground", what: "the document library: store and find mill test certificates (MTC) and any other file", who: "docs" },

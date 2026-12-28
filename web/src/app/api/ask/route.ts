@@ -46,8 +46,9 @@ export async function POST(req: NextRequest) {
   const me = await currentStaff().catch(() => null);
   const uid = await currentUserId().catch(() => null);
   if (!me || !uid) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  if (!has(me, "assistant")) return NextResponse.json({ error: "Your login does not include Digital Brain. Ask your administrator if you need it." }, { status: 403 });
   const body = (await req.json().catch(() => null)) as { question?: unknown; chatId?: unknown; model?: unknown; scope?: unknown; regenerate?: unknown; files?: unknown; mode?: unknown; page?: unknown; projectId?: unknown } | null;
+  // the Stock check page is this chat looking only in the stock: the Stock part is enough for that
+  if (!has(me, "assistant") && !(body?.scope === "stock" && has(me, "stock"))) return NextResponse.json({ error: "Your login does not include Digital Brain. Ask your administrator if you need it." }, { status: 403 });
   // AI mode asks for "ai_mode" (its usual model) or "think_harder" (the stronger one); the Digital Brain names a model from the list
   const asked = body?.mode === "quick" ? (body?.model === "think_harder" ? THINK_HARDER_KEY : body?.model === "ai_mode" ? AI_MODE_KEY : body?.model) : body?.model;
   // "auto" (the Digital Brain only, not AI mode): the model is picked for each question further down; what is stored with the chat is "auto"

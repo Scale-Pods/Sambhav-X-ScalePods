@@ -68,7 +68,8 @@ const LOTS = `(select l0.*, case when l0.pieces_received = 1 and coalesce(l0.bal
 const COLS = `l.lot_no::int lot_no, g.code grade, l.thickness_mm::float8 thickness_mm, l.width_mm::float8 width_mm, l.eff_len::float8 length_mm, l.length_mm::float8 original_length_mm, (l.eff_len < l.length_mm) part,
               l.balance_kg::float8 balance_kg, coalesce(l.balance_pieces, 0)::int balance_pieces, l.heat_no, l.plate_no, e.code entity`;
 
-export async function stockFit(input: FitInput): Promise<Fit> {
+/** `every`: hand back all the fitting plates, not only the first few (the offer list shares them out between the lines). */
+export async function stockFit(input: FitInput, every = false): Promise<Fit> {
   const grade = await resolveGrade(input.grade);
   const base: Fit = { input, grade: { code: grade.code, how: grade.how, candidates: grade.candidates }, lots: [], plates: 0, pieces: 0, kg: 0, near: [], verdict: "unknown", why: "" };
   if (!grade.id) return { ...base, why: grade.how === "close" ? `The grade "${input.grade}" is not in the grade list; closest: ${grade.candidates.join(", ")}.` : input.grade ? `The grade "${input.grade}" is not in the grade list.` : "No grade was given." };
@@ -96,5 +97,5 @@ export async function stockFit(input: FitInput): Promise<Fit> {
   if (plates === 0) { verdict = "none"; why = near.length ? "Nothing in stock at this thickness and size; thicker or thinner plates of the same grade are listed." : "Nothing in stock that fits: a purchase is needed."; }
   else if (input.needPcs != null) { if (pieces < input.needPcs) { verdict = "partly"; why += ` ${input.needPcs} wanted.`; } }
   else if (input.needKg != null) { if (kg < input.needKg * 0.98) { verdict = "partly"; why += ` ${Math.round(input.needKg).toLocaleString("en-IN")} kg wanted.`; } }
-  return { ...base, lots: lots.slice(0, 8), plates, pieces, kg, near, verdict, why };
+  return { ...base, lots: every ? lots : lots.slice(0, 8), plates, pieces, kg, near, verdict, why };
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { MoreMenu } from "./archive/MoreMenu";
 import { usePathname, useSearchParams } from "next/navigation";
 
-const TABS: [string, string][] = [["/orders", "Overview"], ["/orders/list", "All orders"], ["/orders/fms", "Dispatch FMS"], ["/orders/vehicles", "Vehicle register"]];
+const TABS: [string, string][] = [["/orders", "Overview"], ["/orders/list", "All orders"], ["/orders/clients", "By client"], ["/orders/fms", "Dispatch FMS"], ["/orders/vehicles", "Vehicle register"]];
 const ADD: [string, string] = ["/orders/new", "Add order"];
 const KEEP = ["entity", "p", "from", "to"];
 
