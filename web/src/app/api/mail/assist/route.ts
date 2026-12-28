@@ -1,3 +1,4 @@
+import { has } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { canSeeBusiness, canUploadDocs, currentStaff } from "@/lib/auth";
 import { complete, refineSystem, summariseSystem, tidy, writeSystem } from "@/lib/mail/assist";
@@ -14,7 +15,7 @@ const clip = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) :
 /** The AI help of the mail window: "write" (a mail from a few words), "refine" (change what a person wrote) and "summarise" (a conversation). Nothing is sent or saved: the answer goes back to the person. */
 export async function POST(req: NextRequest) {
   const me = await currentStaff().catch(() => null);
-  if (!me || !canSeeBusiness(me.role)) return fail("Not allowed", 403);
+  if (!me || !canSeeBusiness(me.role) || !has(me, "mail")) return fail("Not allowed", 403);
   const b = (await req.json().catch(() => null)) as { mode?: string; mb?: string; threadId?: string; instruction?: string; text?: string; original?: string; subject?: string } | null;
   if (!b || !["write", "refine", "summarise"].includes(b.mode ?? "")) return fail("Bad request");
   if (b.mode !== "summarise" && !canUploadDocs(me.role)) return fail("Your login may read mail but not write it.", 403);

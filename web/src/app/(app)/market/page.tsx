@@ -50,7 +50,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   return (
     <>
       {admin && <SectionTabs tabs={MARKET_TABS} label="Market" keep={[]} />}
-      {!admin && <p className="mb-4 text-[0.9rem] text-muted">These are the companies assigned to you.</p>}
+      {!admin && <p className="mb-4 text-[0.9rem] text-muted">These are the companies in your states and towns, and those assigned to you.</p>}
       <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <ParamSearch placeholder="Name, GSTIN, area or PIN code" value={f.q} />
         <ParamSelect name="tier" label="Tier" value={f.tier || "all"} options={listed("All", TIERS)} />

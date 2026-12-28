@@ -1,3 +1,4 @@
+import { has } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { canSeeBusiness, currentStaff } from "@/lib/auth";
 import { attachmentBytes, liveMailboxes } from "@/lib/mail/live";
@@ -11,7 +12,7 @@ const VIEWABLE = /^(application\/pdf|image\/(png|jpeg|gif|webp))$/i;
 /** One attachment of a mail in a connected mailbox: staff logins only, and only for a mailbox that is connected to the app. */
 export async function GET(req: NextRequest) {
   const me = await currentStaff().catch(() => null);
-  if (!me || !canSeeBusiness(me.role)) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  if (!me || !canSeeBusiness(me.role) || !has(me, "mail")) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const sp = req.nextUrl.searchParams;
   const mb = sp.get("mb") ?? "", m = sp.get("m") ?? "", a = sp.get("a") ?? "";
   if (!UUID.test(mb) || !MSG.test(m) || !ATT.test(a)) return NextResponse.json({ error: "Bad request" }, { status: 400 });

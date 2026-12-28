@@ -62,7 +62,7 @@ async function addNotes(book: RefBook, refs: RefView[]) {
   } catch { /* the link works without the preview */ }
 }
 
-export type ToolCtx = { refs: RefBook; admin: boolean; docs?: boolean; userId?: string | null; chatId?: string | null; question?: string };
+export type ToolCtx = { refs: RefBook; admin: boolean; docs?: boolean; me?: { role: string; sections: string[] | null }; userId?: string | null; chatId?: string | null; question?: string };
 
 type SheetInfo = { name: string; id: string; gids: Record<string, number> };
 let cache: { at: number; map: Map<string, SheetInfo> } | null = null;

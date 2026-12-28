@@ -11,8 +11,8 @@ export function LoginForm() {
   return (
     <form action={action} className="mt-6 space-y-4">
       <label className="block">
-        <span className="text-sm font-medium text-muted">Email</span>
-        <input name="email" type="email" autoComplete="username" required className={field} />
+        <span className="text-sm font-medium text-muted">Email or user ID</span>
+        <input name="email" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required className={field} />
       </label>
       <label className="block">
         <span className="text-sm font-medium text-muted">Password</span>

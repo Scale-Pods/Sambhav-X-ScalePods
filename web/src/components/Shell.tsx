@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { Factory, FolderArchive, FileSpreadsheet, FileText, Home, Layers, ListChecks, PackageSearch, Plug, Search, ShieldAlert, Sparkles, Table2, TrendingUp } from "lucide-react";
+import { Search } from "lucide-react";
 import { Logo } from "./Logo";
-import { BusinessNav } from "./BusinessNav";
-import { NavLink } from "./NavLink";
+import { SideNav } from "./SideNav";
 import { NavProgress } from "./NavProgress";
 import { PhoneTables } from "./PhoneTables";
 import { SidebarShell } from "./SidebarShell";
@@ -16,37 +15,12 @@ import { UserChip } from "./UserChip";
 import { ViewToggle } from "./ViewToggle";
 import { UndoToasts } from "./UndoToasts";
 
-const icon = "h-[1.15rem] w-[1.15rem] shrink-0";
-const group = "px-3 pb-1.5 font-display text-[0.68rem] font-bold uppercase tracking-[0.14em] text-steel-muted group-data-[rail=true]/side:hidden";
-
 export function Shell({ children }: { children: ReactNode }) {
   // the menu is built once: the sidebar (large screens) and the slide-in menu (phones and tablets) show the same links
   const menu = (
         <Suspense fallback={<div className="flex-1" />}>
           <nav className="nav-scroll -mr-2 flex flex-1 flex-col gap-6 overflow-y-auto pr-2 group-data-[rail=true]/side:mr-0 group-data-[rail=true]/side:pr-0">
-            <div className="flex flex-col gap-1">
-              <p className={group}>Stock</p>
-              <NavLink href="/"><Home className={icon} />Overview</NavLink>
-              <NavLink href="/digital-brain"><Sparkles className={icon} />Digital Brain</NavLink>
-              <NavLink href="/forecasting"><TrendingUp className={icon} />Forecasting</NavLink>
-              <NavLink href="/connectors"><Plug className={icon} />Connectors</NavLink>
-              <NavLink href="/summary"><Table2 className={icon} />Summary</NavLink>
-              <NavLink href="/plates"><Layers className={icon} />Plates</NavLink>
-              <NavLink href="/stock-check"><PackageSearch className={icon} />Stock check</NavLink>
-              <NavLink href="/mill-orders"><Factory className={icon} />Mill orders</NavLink>
-              <NavLink href="/library"><FolderArchive className={icon} />Dumping ground</NavLink>
-            </div>
-            <Suspense fallback={null}><BusinessNav /></Suspense>
-            <div className="flex flex-col gap-1">
-              <p className={group}>Your sheets</p>
-              <NavLink href="/sheets"><FileSpreadsheet className={icon} />Sheet view</NavLink>
-            </div>
-            <div className="flex flex-col gap-1">
-              <p className={group}>Control</p>
-              <NavLink href="/review"><ShieldAlert className={icon} />Needs review</NavLink>
-              <NavLink href="/documents"><FileText className={icon} />Documents</NavLink>
-              <NavLink href="/drafts"><ListChecks className={icon} />Drafts</NavLink>
-            </div>
+            <Suspense fallback={null}><SideNav /></Suspense>
           </nav>
         </Suspense>
   );

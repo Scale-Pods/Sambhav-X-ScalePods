@@ -1,4 +1,5 @@
 import "server-only";
+import { has } from "../access";
 import { canSeeBusiness, currentStaff } from "../auth";
 import { serviceQuery } from "../db";
 import { EXCLUDED_ADDRESSES } from "./scope";
@@ -7,7 +8,7 @@ import { EXCLUDED_ADDRESSES } from "./scope";
 
 async function staffOnly() {
   const me = await currentStaff().catch(() => null);
-  if (!canSeeBusiness(me?.role)) throw new Error("Mail is open to staff logins only.");
+  if (!canSeeBusiness(me?.role) || !has(me, "mail")) throw new Error("Your login does not include Mail and leads.");
 }
 
 export const PAGE = 40;

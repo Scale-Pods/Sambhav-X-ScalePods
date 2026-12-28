@@ -1,3 +1,4 @@
+import { has } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { canDecide, canUploadDocs, currentStaff } from "@/lib/auth";
 import { canWrite, deleteDraft, forwardAttachments, liveMailboxes, parseList, saveDraft, sendDraft, sendRaw } from "@/lib/mail/live";
@@ -28,7 +29,7 @@ const recipients = (s: string) => parseList(s.replace(/;/g, ","));
 /** Write a mail from a connected mailbox: send it, save it as a draft, or throw a draft away. Sending needs an approver, an administrator or the owner; drafts any staff who may change things. */
 export async function POST(req: NextRequest) {
   const me = await currentStaff().catch(() => null);
-  if (!me || !canUploadDocs(me.role)) return fail("Your login may read mail but not write it.", 403);
+  if (!me || !canUploadDocs(me.role) || !has(me, "mail")) return fail("Your login may read mail but not write it.", 403);
   let f: FormData;
   try { f = await req.formData(); } catch { return fail("The mail could not be read. It may be too large (attachments up to about 3.5 MB in all)."); }
   const action = field(f, "action");

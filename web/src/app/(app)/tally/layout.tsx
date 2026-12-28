@@ -1,3 +1,5 @@
+import { canOpen } from "@/lib/access";
+import { NoAccess } from "@/components/Allowed";
 import { Suspense, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { canSeeBusiness, currentStaff } from "@/lib/auth";
@@ -26,6 +28,7 @@ export default function TallyLayout({ children }: { children: ReactNode }) {
 /** Open to every staff login; an outside partner login sees nothing here. */
 async function Gate({ children }: { children: ReactNode }) {
   const me = await currentStaff();
+  if (me && !canOpen(me, "/tally")) return <NoAccess />;
   if (!canSeeBusiness(me?.role)) {
     return <Card><p className="flex items-center gap-2 px-5 py-10 text-[0.95rem] text-muted"><Lock className="h-4 w-4" /> Tally is open to staff logins only.</p></Card>;
   }

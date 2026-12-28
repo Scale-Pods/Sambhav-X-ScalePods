@@ -2,8 +2,8 @@ import "server-only";
 import { q, qTx } from "@/lib/db";
 import { RELATIONS, STATUSES, TIERS } from "./labels";
 
-// The market list. What a person may see is decided in the database (migration 20261221100000_market): the owner and administrators
-// see every company, anyone else only the ones assigned to them; competitors and export buyers are for the owner and administrators.
+// The market list. What a person may see is decided in the database (migrations 20261221100000_market and 20261231150000_staff_access):
+// the owner and administrators see every company, anyone else those in their states and towns and those assigned to them; competitors and export buyers are for the owner and administrators.
 
 export const PAGE_SIZE = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,24 +40,15 @@ export function readFilters(sp: Record<string, string | undefined>): Filters {
   };
 }
 
-// each company set against Tally by GSTIN: billed by us, bought from, or only known as a ledger
+// each company set against Tally by GSTIN: billed by us, bought from, or only known as a ledger. The lookup gives these facts for the
+// Market companies to a person who has Market but not the Tally part.
 const BASE = `
-  with sales as (
-    select upper(btrim(party_gstin)) as gstin, count(*)::int as bills, sum(abs(amount)) as billed, max(voucher_date) as last_bill
-      from public.tally_vouchers
-     where voucher_type = 'Sales' and deleted_at is null and not coalesce(is_cancelled, false) and party_gstin is not null
-     group by 1),
-  bought as (
-    select distinct upper(btrim(party_gstin)) as gstin from public.tally_vouchers
-     where voucher_type = 'Purchase' and deleted_at is null and not coalesce(is_cancelled, false) and party_gstin is not null),
-  books as (select distinct upper(btrim(gstin)) as gstin from public.tally_ledgers where deleted_at is null and gstin is not null),
+  with t as (select * from public.market_tally()),
   c as (
-    select m.*, coalesce(s.bills, 0) as bills, coalesce(s.billed, 0) as billed, s.last_bill, p.full_name as assignee,
-           case when s.gstin is not null then 'customer' when b.gstin is not null then 'supplier' when l.gstin is not null then 'in_books' else 'new' end as rel
+    select m.*, coalesce(t.bills, 0) as bills, coalesce(t.billed, 0) as billed, t.last_bill, p.full_name as assignee,
+           case when t.bills is not null then 'customer' when t.bought then 'supplier' when t.in_books then 'in_books' else 'new' end as rel
       from public.market_companies m
-      left join sales s on s.gstin = m.gstin
-      left join bought b on b.gstin = m.gstin
-      left join books l on l.gstin = m.gstin
+      left join t on t.gstin = m.gstin
       left join public.staff p on p.id = m.assigned_to)`;
 
 const FIELDS = `id, gstin, name, segment, tier, score, value_inr::float8 as value, txns, materials, material_groups as groups, relevance, state, city, areas, pins,

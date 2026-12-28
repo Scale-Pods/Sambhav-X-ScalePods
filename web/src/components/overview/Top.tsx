@@ -1,4 +1,7 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { canOpen, type Who } from "@/lib/access";
+import { currentStaff } from "@/lib/auth";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { loadControl, loadMail, loadNegatives, loadOrders, loadPay, loadStock, loadTallyStatus, tallyEntityOf, type Attention } from "@/lib/business";
 import { unitLabel, weight } from "@/lib/filters";
@@ -23,16 +26,21 @@ export async function Headline({ f, pay, ord, sp }: OverviewProps) {
     const [k, p, o, m, c, t] = await Promise.all([loadStock(f), loadPay(pay), loadOrders(ord), loadMail(f), loadControl(), loadTallyStatus(tallyEntityOf(pay.entity))]);
     const ts = tallyState(t);
     const waiting = c.decide + c.docs_review + c.drafts;
+    const me = await currentStaff().catch(() => null);
+    // a tile is shown only to a person who can open the page behind it
+    const tiles: { page: string; href: string; stat: ReactNode }[] = [
+      { page: "/plates", href: carry(sp, "/plates", {}, ["p", "from", "to"]), stat: <Stat label="Stock" value={weight(k.stock, f.unit)} unit={unitLabel(f.unit)} sub={`${f0.format(k.plates)} plates with material left`} /> },
+      { page: "/payments", href: carry(sp, "/payments/receivables"), stat: <Stat label="Customers owe us" value={rupeesShort(p.rec.total)} sub={`${rupeesShort(p.rec.overdue)} past the due date`} tone="accent" /> },
+      { page: "/payments", href: carry(sp, "/payments/payables"), stat: <Stat label="We owe suppliers" value={rupeesShort(p.pay.total)} sub={`${rupeesShort(p.pay.overdue)} past the due date`} /> },
+      { page: "/orders", href: carry(sp, "/orders/list", { show: "open" }), stat: <Stat label="Open orders" value={f0.format(o.open.n)} sub={`${f0.format(o.open.late)} past the delivery date`} /> },
+      { page: "/mail", href: carry(sp, "/mail/quotations", { show: "followup" }, ["p", "from", "to"]), stat: <Stat label="Quotes to follow up" value={f0.format(m.quotes.followup)} sub={`${f0.format(m.quotes.n)} quotations sent in the period`} /> },
+      { page: "/mail", href: "/mail/inbox", stat: <Stat label="Mails waiting for a reply" value={f0.format(m.inbox.pending)} sub={`${f0.format(m.inbox.urgent)} urgent`} /> },
+      { page: "/review", href: "/review", stat: <Stat label="Needs a decision" value={f0.format(waiting)} sub={`${f0.format(c.decide)} review ${c.decide === 1 ? "item" : "items"} · ${f0.format(c.docs_review)} ${c.docs_review === 1 ? "document" : "documents"} · ${f0.format(c.drafts)} ${c.drafts === 1 ? "draft" : "drafts"}`} /> },
+      { page: "/tally", href: "/tally", stat: <Stat label="Tally" value={ts.word} sub={ts.line} /> },
+    ];
     return (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <TileLink href={carry(sp, "/plates", {}, ["p", "from", "to"])}><Stat label="Stock" value={weight(k.stock, f.unit)} unit={unitLabel(f.unit)} sub={`${f0.format(k.plates)} plates with material left`} /></TileLink>
-        <TileLink href={carry(sp, "/payments/receivables")}><Stat label="Customers owe us" value={rupeesShort(p.rec.total)} sub={`${rupeesShort(p.rec.overdue)} past the due date`} tone="accent" /></TileLink>
-        <TileLink href={carry(sp, "/payments/payables")}><Stat label="We owe suppliers" value={rupeesShort(p.pay.total)} sub={`${rupeesShort(p.pay.overdue)} past the due date`} /></TileLink>
-        <TileLink href={carry(sp, "/orders/list", { show: "open" })}><Stat label="Open orders" value={f0.format(o.open.n)} sub={`${f0.format(o.open.late)} past the delivery date`} /></TileLink>
-        <TileLink href={carry(sp, "/mail/quotations", { show: "followup" }, ["p", "from", "to"])}><Stat label="Quotes to follow up" value={f0.format(m.quotes.followup)} sub={`${f0.format(m.quotes.n)} quotations sent in the period`} /></TileLink>
-        <TileLink href="/mail/inbox"><Stat label="Mails waiting for a reply" value={f0.format(m.inbox.pending)} sub={`${f0.format(m.inbox.urgent)} urgent`} /></TileLink>
-        <TileLink href="/review"><Stat label="Needs a decision" value={f0.format(waiting)} sub={`${f0.format(c.decide)} review ${c.decide === 1 ? "item" : "items"} · ${f0.format(c.docs_review)} ${c.docs_review === 1 ? "document" : "documents"} · ${f0.format(c.drafts)} ${c.drafts === 1 ? "draft" : "drafts"}`} /></TileLink>
-        <TileLink href="/tally"><Stat label="Tally" value={ts.word} sub={ts.line} /></TileLink>
+        {tiles.filter((x) => canOpen(me, x.page)).map((x) => <TileLink key={x.href} href={x.href}>{x.stat}</TileLink>)}
       </div>
     );
   });
@@ -61,15 +69,16 @@ export async function AttentionList({ f, pay, ord, sp }: OverviewProps) {
     if (ts.tone === "wait") items.push({ tone: "info", text: "Tally figures are waiting for the first sync from the Tally PC", href: "/tally" });
 
     const order = { bad: 0, warn: 1, info: 2 } as const;
-    items.sort((a, b) => order[a.tone] - order[b.tone]);
+    const me = await currentStaff().catch(() => null);
+    const mine = items.filter((i) => canOpen(me, i.href)).sort((a, b) => order[a.tone] - order[b.tone]);
     const cls = { bad: "text-bad", warn: "text-accent", info: "text-muted" } as const;
     return (
       <Card title="Needs your attention today" help="Worked out from the same records as the rest of this page. A line appears only when there is something to do, and opens the place to do it.">
-        {items.length === 0 ? (
+        {mine.length === 0 ? (
           <p className="flex items-center gap-2 px-5 py-6 text-[0.95rem] text-muted"><CheckCircle2 className="h-4 w-4 text-ok" /> Nothing needs attention right now.</p>
         ) : (
           <ul className="divide-y divide-line">
-            {items.map((i) => (
+            {mine.map((i) => (
               <li key={i.text}>
                 <Link href={i.href} className="flex items-center gap-3 px-5 py-3 text-[0.95rem] hover:bg-surface/60">
                   {i.tone === "info" ? <Info className={"h-4 w-4 shrink-0 " + cls[i.tone]} /> : <AlertTriangle className={"h-4 w-4 shrink-0 " + cls[i.tone]} />}
@@ -87,11 +96,13 @@ export async function AttentionList({ f, pay, ord, sp }: OverviewProps) {
 
 const NAV = [["stock", "Stock"], ["money", "Money"], ["orders", "Orders and dispatch"], ["mail", "Mail and leads"], ["tally", "Tally"], ["control", "Count and control"], ["ask", "Ask the business"]] as const;
 
+const PART_PAGE: Record<string, string> = { stock: "/summary", money: "/payments", orders: "/orders", mail: "/mail", tally: "/tally", control: "/", ask: "/digital-brain" };
+
 /** Jump links to each part of the page. */
-export function SectionNav() {
+export function SectionNav({ me }: { me: Who }) {
   return (
     <nav aria-label="Parts of this page" className="mt-6 flex flex-wrap gap-2">
-      {NAV.map(([id, label]) => (
+      {NAV.filter(([id]) => canOpen(me, PART_PAGE[id])).map(([id, label]) => (
         <a key={id} href={`#${id}`} className="rounded-full border border-line bg-field px-3.5 py-1.5 text-[0.85rem] font-medium text-muted hover:border-brand hover:text-brand">{label}</a>
       ))}
     </nav>

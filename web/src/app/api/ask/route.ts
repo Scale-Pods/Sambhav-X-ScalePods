@@ -1,3 +1,4 @@
+import { has } from "@/lib/access";
 import { NextResponse, type NextRequest } from "next/server";
 import { canUploadDocs, currentStaff } from "@/lib/auth";
 import { call, currentUserId, q, runAs } from "@/lib/db";
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
   const me = await currentStaff().catch(() => null);
   const uid = await currentUserId().catch(() => null);
   if (!me || !uid) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (!has(me, "assistant")) return NextResponse.json({ error: "Your login does not include Digital Brain. Ask your administrator if you need it." }, { status: 403 });
   const body = (await req.json().catch(() => null)) as { question?: unknown; chatId?: unknown; model?: unknown; scope?: unknown; regenerate?: unknown; files?: unknown; mode?: unknown; page?: unknown; projectId?: unknown } | null;
   // AI mode asks for "ai_mode" (its usual model) or "think_harder" (the stronger one); the Digital Brain names a model from the list
   const asked = body?.mode === "quick" ? (body?.model === "think_harder" ? THINK_HARDER_KEY : body?.model === "ai_mode" ? AI_MODE_KEY : body?.model) : body?.model;
@@ -122,7 +124,7 @@ export async function POST(req: NextRequest) {
             for (;;) {
               const mayRetry = pick !== null && tier < pick.max && !upgraded;
               const held: AskEvent[] = []; // an error is only shown if no retry follows
-              res = await runAsk({ mode: quick ? "quick" : undefined, page, files, project: project ?? undefined, question, history, role: me.role, model: key, scope, chatId: finalChat, standIn: auto || quick }, (e) => { if (e.type === "done") return; if (mayRetry && e.type === "error") held.push(e); else send(e); });
+              res = await runAsk({ mode: quick ? "quick" : undefined, page, files, project: project ?? undefined, question, history, role: me.role, sections: me.sections, model: key, scope, chatId: finalChat, standIn: auto || quick }, (e) => { if (e.type === "done") return; if (mayRetry && e.type === "error") held.push(e); else send(e); });
               if (mayRetry && struggled(res, files.length > 0)) {
                 const next = modelForTier((tier + 1) as Tier, providerReady);
                 if (next && next.key !== key) { earlier += res?.usd ?? 0; tier += 1; key = next.key; upgraded = true; send({ type: "reset" }); send({ type: "status", text: "Taking a closer look" }); continue; }

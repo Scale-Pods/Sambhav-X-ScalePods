@@ -1,5 +1,6 @@
 "use server";
 
+import { has } from "@/lib/access";
 import { canUploadDocs, currentStaff } from "@/lib/auth";
 import { canWrite, liveMailboxes, modifyThread, trashThread, untrashThread } from "@/lib/mail/live";
 
@@ -9,7 +10,7 @@ export type Result = { ok: true } | { ok: false; error: string };
 /** Star, mark read, archive, trash... a whole conversation of a connected mailbox. Staff who may change things; every change can be undone in Gmail (nothing is deleted for good). */
 export async function threadAction(mb: string, threadId: string, action: ThreadAction): Promise<Result> {
   const me = await currentStaff().catch(() => null);
-  if (!me || !canUploadDocs(me.role)) return { ok: false, error: "Your login may read mail but not change it." };
+  if (!me || !canUploadDocs(me.role) || !has(me, "mail")) return { ok: false, error: "Your login may read mail but not change it." };
   if (!/^[0-9a-f-]{36}$/i.test(mb) || !/^[0-9a-f]{8,40}$/i.test(threadId)) return { ok: false, error: "Bad request" };
   if (!(await liveMailboxes()).some((b) => b.id === mb)) return { ok: false, error: "That mailbox is not connected." };
   try {

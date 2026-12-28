@@ -39,7 +39,7 @@ const looksLikeQuestion = (v: string) => /\?\s*$/.test(v.trim()) || QUESTION.tes
 const ICON = { plate: PackageSearch, invoice: Receipt, order: FileText } as const;
 
 /** The search bar in the top of every page: instant exact matches as you type, plus AI mode, a quick answer panel that knows which page you are on. */
-export function TopSearch({ admin, thinkKey }: { admin: boolean; thinkKey: string }) {
+export function TopSearch({ admin, ai, stock, thinkKey }: { admin: boolean; ai: boolean; stock: boolean; thinkKey: string }) {
   const router = useRouter();
   const path = usePathname();
   const sp = useSearchParams();
@@ -113,7 +113,7 @@ export function TopSearch({ admin, thinkKey }: { admin: boolean; thinkKey: strin
 
   async function ask(question: string, opts: { regenerate?: boolean; model?: "ai_mode" | "think_harder" } = {}) {
     const text = question.trim();
-    if ((!opts.regenerate && text.length < 2) || busy) return;
+    if (!ai || (!opts.regenerate && text.length < 2) || busy) return;
     const aId = "p-" + Math.random().toString(36).slice(2);
     setView("chat"); setOpen(true); setFocus(false);
     setMessages((ms) => {
@@ -181,10 +181,10 @@ export function TopSearch({ admin, thinkKey }: { admin: boolean; thinkKey: strin
     if (t.length >= 2) {
       const aiRow = { key: "ai", run: () => void ask(t) };
       const plateRow = { key: "plates", run: () => { setFocus(false); router.push(`/plates?q=${encodeURIComponent(t)}`); } };
-      if (question) out.push(aiRow);
+      if (question && ai) out.push(aiRow);
       hits.forEach((h) => out.push({ key: h.href, run: () => { setFocus(false); router.push(h.href); } }));
-      out.push(plateRow);
-      if (!question) out.push(aiRow);
+      if (stock) out.push(plateRow);
+      if (!question && ai) out.push(aiRow);
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -200,7 +200,7 @@ export function TopSearch({ admin, thinkKey }: { admin: boolean; thinkKey: strin
         onSubmit={(e) => {
           e.preventDefault();
           if (rows[active]) rows[active].run();
-          else if (t) router.push(`/plates?q=${encodeURIComponent(t)}`);
+          else if (t && stock) router.push(`/plates?q=${encodeURIComponent(t)}`);
           else if (path === "/plates" && sp.get("q")) { // the search was cleared: back to the plates list without it (other filters stay)
             const p = new URLSearchParams(sp.toString()); p.delete("q"); p.delete("page"); setFocus(false);
             router.push(p.size ? `/plates?${p}` : "/plates");
@@ -217,13 +217,15 @@ export function TopSearch({ admin, thinkKey }: { admin: boolean; thinkKey: strin
             else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
             else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && t) { e.preventDefault(); void ask(t); }
           }}
-          placeholder="Search a plate, heat number or invoice, or ask a question"
+          placeholder={ai ? "Search a plate, heat number or invoice, or ask a question" : "Search"}
           className="w-full rounded-md border border-line bg-field py-2 pl-9 pr-24 text-[0.95rem] placeholder:text-muted/80"
         />
-        <button type="button" onClick={() => { if (t) void ask(t); else { setOpen(true); setView("chat"); } }} title="AI mode: ask a question in plain words (Ctrl+Enter)"
-          className="absolute right-1.5 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded bg-brand-soft px-2 py-1 text-[0.78rem] font-semibold text-brand hover:bg-brand hover:text-white">
-          <Sparkles className="h-3.5 w-3.5" />AI mode
-        </button>
+        {ai && (
+          <button type="button" onClick={() => { if (t) void ask(t); else { setOpen(true); setView("chat"); } }} title="AI mode: ask a question in plain words (Ctrl+Enter)"
+            className="absolute right-1.5 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded bg-brand-soft px-2 py-1 text-[0.78rem] font-semibold text-brand hover:bg-brand hover:text-white">
+            <Sparkles className="h-3.5 w-3.5" />AI mode
+          </button>
+        )}
 
         {showDrop && (
           <div className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-lg border border-line bg-card py-1 shadow-lg" role="listbox">

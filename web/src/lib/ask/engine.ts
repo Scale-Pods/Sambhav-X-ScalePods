@@ -120,7 +120,7 @@ export const DEFAULT_FILE_QUESTION = "Read the attached file and tell me what it
 /** Where the person is when they ask from AI mode: the page and its filters ("this plate", "these invoices" mean what that page shows). */
 export type PageCtx = { path: string; title: string; params: Record<string, string> };
 
-export type AskInput = { mode?: "quick"; page?: PageCtx; files?: AskFile[]; project?: { name: string; instructions: string }; question: string; history: { role: "user" | "assistant"; content: string }[]; role: string; model: ModelKey; scope: Scope; chatId: string | null; standIn?: boolean };
+export type AskInput = { mode?: "quick"; page?: PageCtx; files?: AskFile[]; project?: { name: string; instructions: string }; question: string; history: { role: "user" | "assistant"; content: string }[]; role: string; sections?: string[] | null; model: ModelKey; scope: Scope; chatId: string | null; standIn?: boolean };
 
 /** What the tokens cost on this model, in dollars: input not served from the provider's cache, cached input, and output (thinking included). */
 export const cost = (m: ModelDef, inTok: number, cachedTok: number, outTok: number) => ((inTok - cachedTok) * m.in + cachedTok * (m.cached ?? m.in) + outTok * m.out) / 1e6;
@@ -146,9 +146,9 @@ export async function runAsk(input: AskInput, emit: (e: AskEvent) => void): Prom
   try {
     const book = new RefBook();
     const connected = canExport(input.role) && input.scope === "all" ? (await listConnectors().catch(() => [])).filter((c) => c.enabled) : [];
-    const ctx = { refs: book, admin: canSeeBusiness(input.role), docs: canUploadDocs(input.role), userId: await currentUserId(), chatId: input.chatId, question: input.question };
+    const ctx = { refs: book, admin: canSeeBusiness(input.role), docs: canUploadDocs(input.role), me: { role: input.role, sections: input.sections ?? null }, userId: await currentUserId(), chatId: input.chatId, question: input.question };
     const maxRounds = (input.mode === "quick" ? QUICK_ROUNDS : MAX_ROUNDS) + (connected.length ? CONNECTOR_ROUNDS : 0);
-    const tools = toolsFor(input.role, input.scope).filter((t) => connected.length > 0 || !t.name.startsWith("connector_"));
+    const tools = toolsFor(input.role, input.scope, input.sections ?? null).filter((t) => connected.length > 0 || !t.name.startsWith("connector_"));
     const byName = new Map(tools.map((t) => [t.name, t]));
     const today = new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: "Asia/Kolkata" }).format(new Date());
     const session = openSession(m, {

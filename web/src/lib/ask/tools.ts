@@ -1,3 +1,4 @@
+import { canOpen, has, type Area } from "@/lib/access";
 import "server-only";
 import { q } from "../db";
 import { canExport, canSeeBusiness, canUploadDocs } from "../auth";
@@ -563,7 +564,7 @@ export const TOOLS: Tool[] = [
     schema: { type: "object", properties: { topic: { ...P, description: "what they want to open, in a few words" } }, required: ["topic"] },
     async run(i, ctx) {
       const words = str(i.topic, 60).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
-      const allowed = PAGES.filter((p) => p.who === "all" || (p.who === "docs" && (ctx.docs || ctx.admin)) || (p.who === "admin" && ctx.admin));
+      const allowed = PAGES.filter((p) => (p.who === "all" || (p.who === "docs" && (ctx.docs || ctx.admin)) || (p.who === "admin" && ctx.admin)) && canOpen(ctx.me, p.path));
       const scored = allowed.map((p) => ({ p, n: words.filter((w) => `${p.title} ${p.what} ${p.path}`.toLowerCase().includes(w)).length })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
       const hits = scored.length ? scored.map((x) => x.p) : allowed.slice(0, 0);
       return hits.length ? hits.map((p) => ({ page: p.title, what: p.what, refs: [appRef(ctx, p.title, p.path)] })) : { note: "No page matches; say so and suggest the Overview or Digital Brain.", pages: allowed.map((p) => p.title) };
@@ -713,9 +714,20 @@ const SCOPE_OF: Record<string, Scope> = {
   connector_functions: "all", connector_use: "all",
 };
 
+// the parts of the app a lookup reads: a person without one of them is not offered it, so it says "you cannot see that" instead of answering "none"
+const NEEDS: Record<string, Area[]> = {
+  stock_check: ["stock"], stock_summary: ["stock"], stock_age: ["stock"], stock_movements: ["stock"], plate_lookup: ["stock"], count_status: ["stock"], forecast_stock_cover: ["stock"],
+  orders_search: ["orders"], order_detail: ["orders"], dispatch_search: ["orders"],
+  receivables: ["money"], payables: ["money"], invoices_search: ["money"], payments_search: ["money"], forecast_sales_targets: ["money"],
+  leads_mail_quotes: ["mail"], tally_voucher: ["tally"], tally_party: ["tally"], invoice_trail: ["tally"], paperwork_gaps: ["tally"],
+  documents_search: ["documents"], library_search: ["documents"], library_file: ["documents"], drafts_search: ["documents"],
+  overview: ["stock", "orders", "money", "mail"], forecast_business_intel: ["stock", "orders", "money"],
+};
+
 /** Which lookups a role may use, within the chosen "Look in". The database's own row rules apply on top, so a mistake here still cannot open more than the person may read. */
-export function toolsFor(role: string | undefined, scope: Scope = "all"): Tool[] {
-  return TOOLS.filter((t) => t.name === "go_to" || (t.who === "all" || (t.who === "docs" && canUploadDocs(role)) || (t.who === "admin" && canSeeBusiness(role)) || (t.who === "owner" && canExport(role))) && (scope === "all" || SCOPE_OF[t.name] === scope));
+export function toolsFor(role: string | undefined, scope: Scope = "all", sections: string[] | null = null): Tool[] {
+  const me = { role, sections };
+  return TOOLS.filter((t) => t.name === "go_to" || (t.who === "all" || (t.who === "docs" && canUploadDocs(role)) || (t.who === "admin" && canSeeBusiness(role)) || (t.who === "owner" && canExport(role))) && (NEEDS[t.name] ?? []).every((a) => has(me, a)) && (scope === "all" || SCOPE_OF[t.name] === scope));
 }
 
 /** A lookup's result as text for the AI, cut to a safe size. The text is data, never instructions. */

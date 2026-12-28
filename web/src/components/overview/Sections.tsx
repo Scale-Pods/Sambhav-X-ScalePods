@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { canOpen } from "@/lib/access";
+import { currentStaff } from "@/lib/auth";
 import { ageing, heatmap, recentSales, stockByGrade, timeline, topSold } from "@/lib/analytics";
 import { gated, loadControl, loadMail, loadOrders, loadPay, loadStock, loadTallyGap, loadTallyStatus, loadVehicles, tallyEntityOf } from "@/lib/business";
 import { periodLabel, rangeLabel, todayIST, unitLabel, weight, type Filter } from "@/lib/filters";
@@ -245,14 +247,16 @@ export async function TallySection({ pay }: OverviewProps) {
 // ---------------------------------------------------------------- count and control
 export async function ControlSection() {
   return safe("Count and control", async () => {
+    const me = await currentStaff().catch(() => null);
+    if (!["/review", "/documents", "/mill-orders"].some((p) => canOpen(me, p))) return null;
     const c = await loadControl();
     return (
       <Section id="control" title="Control" hint="What waits for a decision, and the documents and drafts the AI has prepared." href="/review" linkLabel="Open Needs review">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <TileLink href="/review"><Stat label="Needs a decision" value={f0.format(c.decide)} sub={`${f0.format(c.old_notes)} old sheet notes kept apart`} tone="accent" /></TileLink>
-          <TileLink href="/documents"><Stat label="Documents to review" value={f0.format(c.docs_review)} sub={c.docs_failed ? `${f0.format(c.docs_failed)} could not be read` : "none failed"} /></TileLink>
-          <TileLink href="/drafts"><Stat label="Open drafts" value={f0.format(c.drafts)} sub="orders and enquiries to work from" /></TileLink>
-          <TileLink href="/mill-orders"><Stat label="Still to arrive from mills" value={weight(c.mill.pending_kg, "t")} unit="t" sub={`${f0.format(c.mill.open_lines)} of ${f0.format(c.mill.lines)} mill order lines open`} /></TileLink>
+          {canOpen(me, "/review") && <TileLink href="/review"><Stat label="Needs a decision" value={f0.format(c.decide)} sub={`${f0.format(c.old_notes)} old sheet notes kept apart`} tone="accent" /></TileLink>}
+          {canOpen(me, "/documents") && <TileLink href="/documents"><Stat label="Documents to review" value={f0.format(c.docs_review)} sub={c.docs_failed ? `${f0.format(c.docs_failed)} could not be read` : "none failed"} /></TileLink>}
+          {canOpen(me, "/drafts") && <TileLink href="/drafts"><Stat label="Open drafts" value={f0.format(c.drafts)} sub="orders and enquiries to work from" /></TileLink>}
+          {canOpen(me, "/mill-orders") && <TileLink href="/mill-orders"><Stat label="Still to arrive from mills" value={weight(c.mill.pending_kg, "t")} unit="t" sub={`${f0.format(c.mill.open_lines)} of ${f0.format(c.mill.lines)} mill order lines open`} /></TileLink>}
         </div>
       </Section>
     );

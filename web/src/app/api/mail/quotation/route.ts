@@ -1,3 +1,4 @@
+import { has } from "@/lib/access";
 import ExcelJS from "exceljs";
 import { NextResponse, type NextRequest } from "next/server";
 import { canUploadDocs, currentStaff } from "@/lib/auth";
@@ -10,7 +11,7 @@ type Item = { item?: string; grade?: string; size?: string; qty?: string; unit?:
  *  A plain layout until the SPF and Sai templates are supplied. */
 export async function GET(req: NextRequest) {
   const me = await currentStaff().catch(() => null);
-  if (!me || !canUploadDocs(me.role)) return NextResponse.json({ error: "Your login cannot make quotations." }, { status: 403 });
+  if (!me || !canUploadDocs(me.role) || !has(me, "mail")) return NextResponse.json({ error: "Your login cannot make quotations." }, { status: 403 });
   const id = req.nextUrl.searchParams.get("thread") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Bad request" }, { status: 400 });
   const [t] = await serviceQuery<{ subject: string | null; company: string | null; client: string | null; materials: Item[] | null }>(

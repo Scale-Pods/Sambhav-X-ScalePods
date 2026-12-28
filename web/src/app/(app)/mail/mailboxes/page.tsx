@@ -1,3 +1,5 @@
+import { has } from "@/lib/access";
+import { NoAccess } from "@/components/Allowed";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Badge, Card, Skeleton } from "@/components/ui";
@@ -21,6 +23,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   await connection();
   const sp = await searchParams;
   const me = await currentStaff().catch(() => null);
+  if (!has(me, "mail")) return <NoAccess />;
   const admin = canExport(me?.role);
   const sources = await mailSources();
   // the filters and the last problem of each connected mailbox (never the Google login)

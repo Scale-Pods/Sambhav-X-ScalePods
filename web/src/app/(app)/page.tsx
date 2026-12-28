@@ -1,3 +1,5 @@
+import { canOpen } from "@/lib/access";
+import { currentStaff } from "@/lib/auth";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { gradeOptions } from "@/lib/analytics";
@@ -33,6 +35,8 @@ const part = (rows = 6) => <Card className="mt-12"><Skeleton rows={rows} /></Car
 async function Body({ searchParams }: { searchParams: SP }) {
   await connection(); // these pages work out today's date: render them at request time, never while the shell is prepared
   const sp = await searchParams;
+  const me = await currentStaff().catch(() => null);
+  const can = (path: string) => canOpen(me, path);
   const f = parseFilter(sp, "fy");
   const props: OverviewProps = { f, pay: readPayParams(sp), ord: readOrderParams(sp), sp: sp as Record<string, string | undefined> };
   const grades = await gradeOptions().catch(() => [] as string[]); // only the grade picker needs it: the page still shows without
@@ -44,15 +48,15 @@ async function Body({ searchParams }: { searchParams: SP }) {
 
       <Suspense fallback={<StatsSkeleton />}><Headline {...props} /></Suspense>
       <div className="mt-6"><Suspense fallback={<Card><Skeleton rows={4} /></Card>}><AttentionList {...props} /></Suspense></div>
-      <SectionNav />
+      <SectionNav me={me} />
 
-      <Suspense fallback={part(10)}><StockSection {...props} /></Suspense>
-      <Suspense fallback={part(8)}><MoneySection {...props} /></Suspense>
-      <Suspense fallback={part(8)}><OrdersSection {...props} /></Suspense>
-      <Suspense fallback={part(8)}><MailSection {...props} /></Suspense>
-      <Suspense fallback={part(5)}><TallySection {...props} /></Suspense>
+      {can("/summary") && <Suspense fallback={part(10)}><StockSection {...props} /></Suspense>}
+      {can("/payments") && <Suspense fallback={part(8)}><MoneySection {...props} /></Suspense>}
+      {can("/orders") && <Suspense fallback={part(8)}><OrdersSection {...props} /></Suspense>}
+      {can("/mail") && <Suspense fallback={part(8)}><MailSection {...props} /></Suspense>}
+      {can("/tally") && <Suspense fallback={part(5)}><TallySection {...props} /></Suspense>}
       <Suspense fallback={part(3)}><ControlSection /></Suspense>
-      <AskSection />
+      {can("/digital-brain") && <AskSection />}
     </FilterShell>
   );
 }

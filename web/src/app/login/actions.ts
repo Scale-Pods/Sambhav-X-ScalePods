@@ -2,16 +2,18 @@
 
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
+import { toEmail } from "@/lib/userId";
 
 export type LoginState = { error?: string };
 
 export async function signIn(_prev: LoginState, form: FormData): Promise<LoginState> {
-  const email = String(form.get("email") ?? "").trim();
+  const typed = String(form.get("email") ?? "").trim();
+  const email = toEmail(typed) ?? typed;
   const password = String(form.get("password") ?? "");
-  if (!email || !password) return { error: "Enter your email and password." };
+  if (!email || !password) return { error: "Enter your email or user ID, and your password." };
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: "That email and password do not match." };
+  if (error) return { error: "That sign-in and password do not match." };
   redirect("/");
 }
 

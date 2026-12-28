@@ -1,5 +1,6 @@
 "use server";
 
+import { has } from "@/lib/access";
 import { revalidatePath } from "next/cache";
 import { canExport, canUploadDocs, currentStaff } from "@/lib/auth";
 import { serviceQuery } from "@/lib/db";
@@ -12,7 +13,7 @@ const done = (message: string): Result => { revalidatePath("/mail/tracker", "lay
 /** A person says what happened to a quotation. Their answer stands: the AI never changes it afterwards. "" hands it back to the AI. */
 export async function tickOutcome(threadId: string, outcome: string, competitor: string, rate: string): Promise<Result> {
   const me = await currentStaff().catch(() => null);
-  if (!me || !canUploadDocs(me.role)) return { ok: false, error: "Your login cannot change this." };
+  if (!me || !canUploadDocs(me.role) || !has(me, "mail")) return { ok: false, error: "Your login cannot change this." };
   if (!UUID.test(threadId) || !["", "won", "lost", "no_reply"].includes(outcome)) return { ok: false, error: "Bad request." };
   const comp = competitor.trim().slice(0, 200) || null, price = rate.trim().slice(0, 100) || null;
   await serviceQuery(
@@ -36,7 +37,7 @@ export async function tickOutcome(threadId: string, outcome: string, competitor:
 /** Decide who a client belongs to. Anyone who can work on mail may settle it. */
 export async function resolveClash(partyId: string, staffId: string): Promise<Result> {
   const me = await currentStaff().catch(() => null);
-  if (!me || !canUploadDocs(me.role)) return { ok: false, error: "Your login cannot change this." };
+  if (!me || !canUploadDocs(me.role) || !has(me, "mail")) return { ok: false, error: "Your login cannot change this." };
   if (!UUID.test(partyId) || !UUID.test(staffId)) return { ok: false, error: "Choose a person." };
   await serviceQuery(
     `with c as (update public.party_conflicts set resolved_owner_staff_id = $2::uuid, resolved_by = $3::uuid, resolved_at = now() where party_id = $1::uuid),
