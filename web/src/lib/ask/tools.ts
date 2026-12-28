@@ -498,7 +498,7 @@ export const TOOLS: Tool[] = [
   {
     name: "library_search",
     who: "docs",
-    description: "The dumping ground (document library): mill test certificates (MTC) and other files people have stored, read by AI. Use it for any request for an MTC, a test certificate, the certificate of a heat or plate, or a stored file or PDF (\"get me the MTC\", \"send the PDF\", \"do we have the certificate for heat X\"), and for questions about what stored files say. `text` is words that must all be in the file: a certificate, heat or plate number, a grade, a mill, a name. Leave it out to list the newest.",
+    description: "The dumping ground (document library): mill test certificates (MTC) and other files people have stored (price lists, agreements and terms, receipts, letters, drawings), read by AI. Try it first whenever a question names a document. Use it for any request for an MTC, a test certificate, the certificate of a heat or plate, or a stored file or PDF (\"get me the MTC\", \"send the PDF\", \"do we have the certificate for heat X\"), and for questions about what stored files say. `text` is words that must all be in the file: a certificate, heat or plate number, a grade, a mill, a name. Leave it out to list the newest.",
     schema: { type: "object", properties: { text: P, store: { type: "string", enum: ["mtc", "other"] }, limit: N } },
     run: librarySearch,
   },
