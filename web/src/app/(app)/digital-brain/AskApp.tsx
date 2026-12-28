@@ -611,7 +611,7 @@ export function AskApp({ mode = "brain", canAttach, initialChat, initialQuestion
   );
 
   return (
-    <div className="flex h-[calc(100dvh-8.5rem)] min-h-[30rem] overflow-hidden rounded-lg border border-line bg-card">
+    <div className={"flex min-h-[30rem] overflow-hidden rounded-lg border border-line bg-card " + (stockMode ? "h-[calc(100dvh-12rem)]" : "h-[calc(100dvh-8.5rem)]")}>
       <div className="relative hidden shrink-0 transition-[width] duration-200 lg:block" style={{ width: railOpen ? "17rem" : "3.25rem" }}>
         <aside
           ref={railEl}
