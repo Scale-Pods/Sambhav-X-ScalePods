@@ -10,7 +10,7 @@ const clamp = (z: number) => Math.min(MAX, Math.max(MIN, Math.round(z * 100) / 1
 export function Paper({ html, width }: { html: string; width: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null); // null = fit
+  const [chosen, setChosen] = useState<number | "fit" | null>(null); // null = nothing chosen yet
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -19,18 +19,18 @@ export function Paper({ html, width }: { html: string; width: number }) {
       setRoom(el.clientWidth);
       if (first) {
         first = false;
-        try { const z = Number(localStorage.getItem(KEY)); if (z >= MIN && z <= MAX) setChosen(z); } catch { /* private window: fit */ }
+        try { const s = localStorage.getItem(KEY), z = Number(s); if (s === "fit") setChosen("fit"); else if (z >= MIN && z <= MAX) setChosen(z); } catch { /* private window: fit */ }
       }
     });
     see.observe(el);
     return () => see.disconnect();
   }, []);
-  // fitted, but never smaller than can be read: a phone scrolls sideways instead
-  const fit = room ? Math.min(1.15, Math.max(room < 700 ? 0.8 : 0.62, Math.floor((room / width) * 1000) / 1000)) : 0.75;
-  const zoom = chosen ?? fit;
-  const pick = (z: number | null) => {
+  // to begin with every column is fitted on a computer, while a phone starts at a size that can be read and scrolls sideways; the button fits them all anywhere
+  const fit = room ? Math.min(1.15, Math.max(0.2, Math.floor(((room - 2) / width) * 1000) / 1000)) : 0.75;
+  const zoom = typeof chosen === "number" ? chosen : chosen === "fit" ? fit : Math.max(room && room < 700 ? 0.8 : 0.5, fit);
+  const pick = (z: number | "fit") => {
     setChosen(z);
-    try { if (z == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, String(z)); } catch { /* not remembered */ }
+    try { localStorage.setItem(KEY, String(z)); } catch { /* not remembered */ }
   };
   const btn = "grid h-8 w-8 place-items-center text-muted hover:bg-surface hover:text-ink";
   return (
@@ -42,7 +42,7 @@ export function Paper({ html, width }: { html: string; width: number }) {
           <span className="num w-12 text-center text-ink">{Math.round(zoom * 100)}%</span>
           <button type="button" className={btn} onClick={() => pick(clamp(zoom + 0.1))} aria-label="Larger"><Plus className="h-3.5 w-3.5" /></button>
         </div>
-        <button type="button" onClick={() => pick(null)} aria-pressed={chosen == null} className={"rounded-md border px-2.5 py-1 font-medium " + (chosen == null ? "border-brand text-brand" : "border-line hover:text-ink")}>Fit all columns</button>
+        <button type="button" onClick={() => pick("fit")} aria-pressed={zoom === fit} className={"rounded-md border px-2.5 py-1 font-medium " + (zoom === fit ? "border-brand text-brand" : "border-line hover:text-ink")}>Fit all columns</button>
       </div>
       <div ref={box} className="max-h-[max(22rem,calc(100dvh-15rem))] overflow-auto bg-white">
         <div style={{ zoom }} dangerouslySetInnerHTML={{ __html: html }} />

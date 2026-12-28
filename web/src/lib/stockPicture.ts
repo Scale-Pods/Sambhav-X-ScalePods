@@ -33,7 +33,7 @@ export function lotsOf(s: Section): Lot[] {
 export function stockPicture(title: string, sections: Section[], opts: { today: string; quarters: Quarter[]; hl?: Hl; hideDone?: boolean }): { picture: Picture; marks: Map<number, RowMark>; done: number } {
   const plates = sections.some((s) => s.purchases.some((r) => r.plate));
   const buy: [string, number][] = [["DATE", 58], ["THK", 34], ["WID", 42], ["LEN", 46], ["NOS", 36], ["WT", 54], ["HEAT NO", 92], ...(plates ? [["PLATE NO", 92] as [string, number]] : []), ["LINK", 66], ["HSN", 66], ["RATE", 54], ["1% Int", 56]];
-  const sell: [string, number][] = [["DATE", 58], ["INV NO", 50], ["V. NO", 50], ["THK", 34], ["WID", 42], ["LEN", 46], ["NOS", 36], ["WT", 54], ["PLOT", 40], [plates ? "PLATE NO" : "HEAT NO", 92]];
+  const sell: [string, number][] = [["DATE", 58], ["INV NO", 50], ["V. NO", 50], ["THK", 42], ["WID", 42], ["LEN", 46], ["NOS", 36], ["WT", 54], ["PLOT", 40], [plates ? "PLATE NO" : "HEAT NO", 92]];
   const bal: [string, number][] = [["NOTES", 120], ["NEW PLOT", 66], ["THK", 34], ["WID", 42], ["LEN", 46], ["NOS", 36], ["WT", 58]];
   const S0 = buy.length + 1, B0 = S0 + sell.length + 1, W = B0 + bal.length;
   const cols = [...buy, ["", 10], ...sell, ["", 10], ...bal].map(([, w]) => [w, 0] as [number, number]);
