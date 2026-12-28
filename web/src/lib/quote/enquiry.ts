@@ -10,7 +10,7 @@ const TRAIL = /<(?:div|blockquote)[^>]*class=["'][^"']*gmail_quote|<blockquote[^
 /** The mail's own part, and whether something was cut off under it. */
 export function ownPart(html: string): string { const m = TRAIL.exec(html); return m ? html.slice(0, m.index) : html; }
 export function ownText(html: string | null, text: string | null): string {
-  const t = html ? ownPart(html).replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ").replace(/<br[^>]*>|<\/(?:p|div|tr|li|h\d)>/gi, "\n").replace(/<\/t[dh]>/gi, " | ").split("\n").map(plain).filter(Boolean).join("\n") : text ?? "";
+  const t = html ? ownPart(html).replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ").replace(/\s+/g, " ").replace(/<t[dh]\b(?:(?!<t[dh]\b|<table)[\s\S])*?<\/t[dh]>/gi, (c) => c.replace(/<br[^>]*>|<\/(?:p|div|li)>/gi, " ")).replace(/<br[^>]*>|<\/(?:p|div|tr|li|h\d)>/gi, "\n").replace(/<\/t[dh]>/gi, " | ").split("\n").map(plain).filter(Boolean).join("\n") : text ?? "";
   return t.split(/^\s*>|\bOn .{5,120}\bwrote:|-{4,} ?(?:Original|Forwarded) message|^\*?From:\*? .{3,120}$/im)[0].trim();
 }
 
@@ -22,15 +22,16 @@ function roleOf(h: string): Role {
   if (/\b(uom|unit|units)\b/.test(t) && !/\bweight\b/.test(t)) return "unit";
   if (/\b(qty|quantity|qnty|nos|reqd|required|pcs)\b/.test(t)) return "qty";
   if (/\b(weight|wt|kgs?|mt)\b/.test(t)) return "weight";
-  if (/\b(moc|grade|spec|specification|material grade|quality|matl)\b/.test(t)) return "grade";
+  if (/\b(moc|grade|spec|specification|material grade|quality|matl|gr|grd|std|standard|asme|astm)\b/.test(t)) return "grade";
   if (/\b(thk|thick|thickness)\b/.test(t)) return "thk";
   if (/\b(width)\b/.test(t)) return "wid";
   if (/\b(length|lg|len)\b/.test(t)) return "len";
   if (/\b(size|sizes|dimension|dimensions|dim)\b/.test(t)) return "size";
   if (/\b(material|item) (code|no|number)\b|\bcode\b/.test(t)) return "code";
   if (/\b(description|desc|item|material|particulars?|product|details)\b/.test(t)) return "desc";
-  return "other";
+  return "other"; // kept all the same: a column we do not know is written into the item, never dropped
 }
+const BLANK = /^[\s\-–—_.*]*$/;
 
 /** The rows of a table with merged cells filled in. */
 function grid(table: string): string[][] {
@@ -79,10 +80,12 @@ function fromTable(rows: string[][]): Line[] {
     if (r.some((c) => /^\s*(grand |sub |net )?total\b/i.test(c))) continue;
     const dims = [v("thk") && (/mm/i.test(v("thk")) ? v("thk") : `${v("thk")} MM THK`), v("wid"), v("len")].filter(Boolean).join(" X ");
     const size = every("size") || dims;
+    // whatever else the client wrote on the line (schedule, ends, make, remarks), with its heading when it is only a number
+    const more = roles.flatMap((x, i) => { const c = (r[i] ?? "").trim(), h = rows[at][i] ?? ""; return x === "other" && c && !BLANK.test(c) ? [/^[\d.,]+$/.test(c) && h ? `${h} ${c}` : c] : []; }).join(" ");
     if (!desc && !size && !grade) continue;
     if (!qty && !size) continue;
     if (size) sized++;
-    got.push({ heading: size ? [desc, grade].filter(Boolean).join(" ") : "", text: size || [desc, grade].filter(Boolean).join(" "), qty, unit: unit ?? "NOS" });
+    got.push({ heading: size ? [desc, grade].filter(Boolean).join(" ") : "", text: [size || [desc, grade].filter(Boolean).join(" "), more].filter(Boolean).join(" "), qty, unit: unit ?? "NOS" });
   }
   // the same material over several sizes becomes a heading with its sizes below it, as the team writes it; all different: one full line each
   const kinds = new Set(got.map((g) => g.heading)).size;

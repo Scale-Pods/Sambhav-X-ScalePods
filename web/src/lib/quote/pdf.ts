@@ -196,7 +196,7 @@ function closing(p: Pen, q: Quote, pics: Pictures, y: number, k: Look, bottom: n
   let s = bottom - FOOT - SIGN;
   if (s < y + 6) s = y + 6;
   p.text(sai ? "Regards," : "Thanking You,", x, s + 11, 9.3, { bold: !sai }); p.text(`For ${COMPANY[q.company].name}${sai ? " Co.," : ""}`, x, s + 24, 9.3, { bold: !sai });
-  if (pics.stamp) p.picture(pics.stamp, x + 2, s + 28, 47, 28);
+  if (pics.stamp) p.picture(pics.stamp, x + 2, s + 28, sai ? 39 : 47, 28); // each stamp in its own proportions
   if (sai) p.text("PARTNER", x + 10, s + 66, 9.3); else { p.text("Partner", x, s + 66, 9); p.text("Mukesh Jain- 9920906068", x, s + 78, 9); }
 }
 const SIGN = 84;

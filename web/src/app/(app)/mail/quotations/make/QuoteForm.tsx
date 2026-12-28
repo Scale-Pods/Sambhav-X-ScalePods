@@ -36,7 +36,7 @@ export function QuoteForm({ start, boxes, writable, canSend }: { start: Start; b
   const [busy, setBusy] = useState<null | "save" | "pdf" | "mail">(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pdf, setPdf] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState(start.read);
   const [readMsg, setReadMsg] = useState<string | null>(null);
   const [prefill, setPrefill] = useState<"table" | "ai" | "none">(start.prefilled ? "table" : "none");
   const [seen, setSeen] = useState<{ used: { subject: string; day: string }[]; last: { no: string; day: string }[] }>({ used: [], last: [] });
@@ -58,7 +58,7 @@ export function QuoteForm({ start, boxes, writable, canSend }: { start: Start; b
     try {
       const r = await readMail(start.mailbox, start.thread);
       if (!r.ok) { setReadMsg(r.error); return; }
-      setQ((o) => ({ ...o, party: o.party || r.company, address: o.address || r.address.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 4).join("\n"), attn: o.attn || r.person, phone: o.phone || r.phone, clientRef: o.clientRef || r.reference }));
+      setQ((o) => { const n = { ...o, party: o.party || r.company, address: o.address || r.address.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 4).join("\n"), attn: !o.attn || (o.attn === start.quote.attn && r.person) ? r.person : o.attn, phone: o.phone || r.phone, clientRef: o.clientRef || r.reference }; return { ...n, attn: n.attn.toLowerCase() === n.party.toLowerCase() ? "" : n.attn }; });
       const fill = r.lines.length > 0 && !start.prefilled && !touched.current;
       if (fill) { setLines(r.lines.map(keyed)); setPrefill("ai"); }
       setReadMsg(fill ? `The AI read ${r.lines.filter((l) => l.kind === "item").length} item(s) from the enquiry. Check them against the mail.` : again && r.lines.length === 0 ? "No items were found in the enquiry. Add them by hand." : null);
