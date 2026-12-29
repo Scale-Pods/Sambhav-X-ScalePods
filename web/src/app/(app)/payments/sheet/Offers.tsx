@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, FileInput, Mail } from "lucide-react";
 import { tell } from "@/lib/ask";
-import { setPayMail, takeFormInvoice, takePayMail, untakeFormInvoice } from "@/lib/pay/actions";
+import { clearPayMails, setPayMail, takeFormInvoice, takePayMail, untakeFormInvoice } from "@/lib/pay/actions";
 import type { Announced, Missing } from "@/lib/pay/register";
 import { offerUndo } from "@/lib/undo";
 
@@ -18,18 +18,32 @@ function Strip({ icon, title, children, open }: { icon: React.ReactNode; title: 
 
 /** Payments the mail announced: tick the invoices they pay and add them. Nothing is booked before the button is pressed. */
 export function FromMail({ list, side }: { list: Announced[]; side: "in" | "out" }) {
-  if (!list.length) return null;
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const fresh = list.filter((a) => !a.already), old = list.filter((a) => a.already);
+  const clear = () => start(async () => {
+    const ids = old.map((a) => a.id), r = await clearPayMails(ids);
+    if (!r.ok) { await tell("Not cleared", r.error); return; }
+    offerUndo({ label: `${ids.length} payment mail${ids.length === 1 ? "" : "s"} cleared`, undo: () => clearPayMails(ids, true) });
+    router.refresh();
+  });
   return (
-    <Strip open={list.length <= 3} icon={<Mail className="h-4 w-4 text-brand" />} title={`${list.length} payment${list.length === 1 ? "" : "s"} found in the mail`}>
-      <ul className="divide-y divide-line">{list.map((a) => <One key={a.id} a={a} side={side} />)}</ul>
-    </Strip>
+    <>
+    {fresh.length > 0 && <Strip open={fresh.length <= 3} icon={<Mail className="h-4 w-4 text-brand" />} title={`${fresh.length} payment${fresh.length === 1 ? "" : "s"} found in the mail`}>
+      <ul className="divide-y divide-line">{fresh.map((a) => <One key={a.id} a={a} side={side} />)}</ul>
+    </Strip>}
+    {old.length > 0 && <Strip open={false} icon={<Mail className="h-4 w-4 text-muted" />} title={`${old.length} payment mail${old.length === 1 ? "" : "s"} for money you have entered already`}>
+      <ul className="divide-y divide-line">{old.map((a) => <li key={a.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-2 text-[0.88rem]"><b className="num">₹{inr.format(a.amount)}</b><span className="min-w-0 flex-1 basis-48 truncate">{a.party}</span><span className="text-muted">{a.day}</span><span className="text-muted">{a.already}</span>{a.mail && <Link href={a.mail} className="font-medium text-brand hover:underline">Open the mail</Link>}</li>)}</ul>
+      <div className="px-4 py-3"><button type="button" disabled={busy} className={plain} onClick={clear}>{busy ? "Clearing…" : "Clear these from the list"}</button></div>
+    </Strip>}
+    </>
   );
 }
 
 function One({ a, side }: { a: Announced; side: "in" | "out" }) {
   const router = useRouter();
   const [busy, start] = useTransition();
-  const [picks, setPicks] = useState(() => a.picks.map((p) => ({ ...p, text: String(p.amount) })));
+  const [picks, setPicks] = useState(() => a.picks.map((p) => ({ ...p, text: String(p.amount), close: false })));
   const [all, setAll] = useState(false);
   const amt = (t: string) => Number(t.replace(/[₹,\s]/g, "")) || 0;
   const sum = Math.round(picks.filter((p) => p.on).reduce((x, p) => x + amt(p.text), 0) * 100) / 100, rest = Math.round((a.amount - sum) * 100) / 100;
@@ -49,10 +63,10 @@ function One({ a, side }: { a: Announced; side: "in" | "out" }) {
           <label key={p.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.88rem]"><input type="checkbox" className="h-4 w-4" checked={p.on} onChange={(e) => tick(p.key, e.target.checked)} />
             <span className="w-28 font-medium">{p.invoice_no}</span><span className="min-w-0 flex-1 truncate text-muted">{p.party}{p.side === "exp" && " (expense)"}{p.entity === "SAI" && " · Sai"} · pending ₹{inr.format(p.pending)}</span>
             {p.on && <input inputMode="decimal" aria-label={`Amount for ${p.invoice_no}`} className="num w-32 rounded-md border border-line bg-field px-2 py-1 text-right" value={p.text} onChange={(e) => set(p.key, { text: e.target.value })} />}</label>
-        ))}{seen.length < picks.length && <button type="button" className="text-[0.84rem] font-medium text-brand hover:underline" onClick={() => setAll(true)}>Show {picks.length - seen.length} more invoices of this party</button>}</div>
+        )).flatMap((row, i) => { const p = seen[i], gap = Math.round((p.pending - amt(p.text)) * 100) / 100; return p.on && amt(p.text) > 0 && gap >= 0.01 && gap <= p.pending * 0.1 ? [row, <label key={p.key + "-rest"} className="ml-7 flex items-center gap-2 text-[0.84rem] text-muted"><input type="checkbox" className="h-4 w-4" checked={p.close} onChange={(e) => set(p.key, { close: e.target.checked })} />No more will come: close the remaining ₹{inr.format(gap)} (TDS, charges)</label>] : [row]; })}{seen.length < picks.length && <button type="button" className="text-[0.84rem] font-medium text-brand hover:underline" onClick={() => setAll(true)}>Show {picks.length - seen.length} more invoices of this party</button>}</div>
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || !(sum > 0) || rest < -1} className={main} onClick={() => go(() => takePayMail(a.id, picks.filter((p) => p.on && amt(p.text) > 0).map((p) => ({ side: p.side, key: p.key, amount: amt(p.text) }))), `₹${inr.format(sum)} ${side === "in" ? "received from" : "paid to"} ${a.party}`)}>{busy ? "Saving…" : side === "in" ? "Add to RECEIVED" : "Mark as paid"}</button>
+        <button type="button" disabled={busy || !(sum > 0) || rest < -1} className={main} onClick={() => go(() => takePayMail(a.id, picks.filter((p) => p.on && amt(p.text) > 0).map((p) => ({ side: p.side, key: p.key, amount: amt(p.text), close: p.close && p.pending - amt(p.text) <= p.pending * 0.1 }))), `₹${inr.format(sum)} ${side === "in" ? "received from" : "paid to"} ${a.party}`)}>{busy ? "Saving…" : side === "in" ? "Add to RECEIVED" : "Mark as paid"}</button>
         <button type="button" disabled={busy} className={plain} onClick={() => go(() => setPayMail(a.id, false), "Payment mail set aside")}>Not needed</button>
         {sum > 0 && Math.abs(rest) >= 1 && <span className={"text-[0.84rem] " + (rest < 0 ? "font-medium text-bad" : "text-muted")}>{rest < 0 ? "The ticked invoices add up to more than the payment" : `₹${inr.format(rest)} of the payment is not on an invoice`}</span>}
       </div>

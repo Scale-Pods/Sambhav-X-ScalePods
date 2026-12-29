@@ -3,7 +3,8 @@ import { invoiceNos, nameKey } from "../mail/remind";
 // Which invoices does a payment found in the mail pay? Suggested to the person, who ticks and corrects before anything is booked.
 
 export type MailLine = { invoice: string; amount: number; tds?: number };
-export type OpenRow = { side: "in" | "out" | "exp"; key: string; entity: string; invoice_no: string | null; party: string | null; pending: number; date: string | null };
+export type OpenRow = { side: "in" | "out" | "exp"; key: string; entity: string; invoice_no: string | null; party: string | null; pending: number; /** what is in RECEIVED or ADVANCE already */ received?: number; date: string | null };
+export type DoneInvoice = { entity: string; invoice_no: string | null; party: string | null; amount: number; last_pending: number; done_on: string | null };
 export type Pick = OpenRow & { on: boolean; amount: number };
 
 const digits = (s: string) => { const own = invoiceNos(s)[0]; return own ?? s.toUpperCase().replace(/\s+/g, "").replace(/^(INV(OICE)?(NO)?[.:\-/#]*)/, ""); };
@@ -42,4 +43,19 @@ export function matchPayment(m: { party: string | null; amount: number; lines: M
   // the party's other open invoices, oldest first, for the person to tick
   const rest = party.filter((r) => !out.some((x) => x.key === r.key)).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")).slice(0, 25);
   return [...out, ...rest.map((r) => ({ ...r, on: false, amount: r2(r.pending) }))];
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(2, 0.015 * Math.max(a, b)); // TDS, charges and rounding
+const DAY = 86_400_000;
+/** Why this payment seems to be entered already, or null: its invoices stand under Done, or the money is in RECEIVED. Such a payment is not offered again. */
+export function alreadyIn(m: { party: string | null; amount: number; paid_on: string | null; lines: MailLine[] }, done: DoneInvoice[], open: OpenRow[]): string | null {
+  const same = (a: string, b: string | null) => { const x = digits(a), y = digits(b ?? ""); return x !== "" && (x === y || (/^\d{2,5}$/.test(x) && y.split("/")[0] === x)); };
+  const gone = m.lines.map((l) => done.find((d) => same(l.invoice, d.invoice_no) && alike(d.party, m.party)));
+  if (gone.length && gone.every(Boolean)) return `${gone.map((d) => d!.invoice_no).join(", ")} ${gone.length === 1 ? "is" : "are"} under Done`;
+  const kept = open.find((r) => (r.received ?? 0) > 0 && near(r.received!, m.amount) && alike(r.party, m.party) && (!m.lines.length || m.lines.some((l) => same(l.invoice, r.invoice_no))));
+  if (kept) return `${kept.invoice_no} has this money already`;
+  if (m.lines.length || !m.paid_on) return null;
+  const at = Date.parse(m.paid_on);
+  const hit = done.find((d) => alike(d.party, m.party) && near(d.last_pending || d.amount, m.amount) && (!d.done_on || (Date.parse(d.done_on) >= at - 3 * DAY && Date.parse(d.done_on) <= at + 45 * DAY)));
+  return hit ? `${hit.invoice_no} of this amount is under Done` : null;
 }

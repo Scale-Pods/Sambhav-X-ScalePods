@@ -3,7 +3,7 @@
 export type Side = "in" | "out" | "exp";
 export type Column = { k: string; h: string; w: number; al: "L" | "C" | "R"; bold?: boolean; /** changed by typing */ edit?: "text" | "days" | "money"; /** opens the money window */ pay?: boolean; check?: boolean; link?: boolean; /** the heading can narrow the list to some of its values */ pick?: boolean };
 export type Change = { field: string; by: string | null; at: string };
-export type Paid = { id: string; amount: number; on: string; note: string | null; by: string | null };
+export type Paid = { id: string; amount: number; on: string; note: string | null; by: string | null; /** closed without money: TDS, charges, rounding */ less: boolean };
 export type Line = {
   key: string; side: Side; entity: "SPF" | "SAI"; invoice: string; party: string; amount: number; received: number; pending: number; due: string | null; late: number; url: string | null;
   colour: string; rowId: string | null; /** who added it, for a row that is not from the sheet */ added: string | null; changes: Change[]; paid: Paid[]; v: Record<string, string>;
@@ -27,8 +27,8 @@ export function columnsOf(tab: string): Column[] {
   if (tab === "Exp") return EXP;
   return tab === "M Sale" ? [...SALE, c("overdue", "OVERDUE", 66), c("remark", "REMARK", 200, "C", { edit: "text" })] : [...SALE, c("remark", "REMARK", 200, "C", { edit: "text" })];
 }
-/** Done has the same columns, read only, with when and by whom; what was still pending when the team took the row off the sheet comes last. */
+/** Done has the same columns, read only, with when and by whom; what was still pending when it was closed or taken off the sheet comes last. */
 export function doneColumns(tab: string): Column[] {
   const same = columnsOf(tab).filter((x) => !["checked", "when", "dued", "overdue", "pending"].includes(x.k)).map((x): Column => ({ ...x, edit: undefined, pay: undefined }));
-  return [...same, c("done_on", "DONE ON", 80, "C", { bold: true }), c("how", "DONE BY", 170, "C", { pick: true }), c("pending", "PENDING WHEN TAKEN OFF", 170, "R")];
+  return [...same, c("done_on", "DONE ON", 80, "C", { bold: true }), c("how", "DONE BY", 170, "C", { pick: true }), c("pending", "PENDING WHEN CLOSED", 170, "R")];
 }

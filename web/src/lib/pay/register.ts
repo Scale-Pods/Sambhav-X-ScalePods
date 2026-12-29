@@ -3,7 +3,7 @@ import { q } from "../db";
 import { isoDay } from "../money";
 import { rupeesInWords } from "../rupeesWords";
 import { colourOf, type Change, type Column, type Line, type Paid, type Side } from "./columns";
-import { matchPayment, type MailLine, type OpenRow, type Pick } from "./match";
+import { alreadyIn, matchPayment, type DoneInvoice, type MailLine, type OpenRow, type Pick } from "./match";
 
 // The payment sheets ("Payment Better") from the app's own data: the copied rows with what was changed, received and added here (migration 20261231220000).
 
@@ -42,7 +42,7 @@ export async function pendingLines(entity: Entity, tab: string, text: string, to
     q<Raw>(`${LIST[side]} where ${where.join(" and ")} order by r.row_no`, params),
     remind ? [] : q<{ k: string; colour: string }>(`select k, colour from public.pay_sheet_colours($1, $2)`, [entity, tab]),
     q<Change & { due_key: string }>(`select e.due_key, e.field, st.full_name as by, to_char(e.changed_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as at from public.pay_edits e left join public.staff st on st.id = e.changed_by where e.side = $1`, [side]),
-    q<Paid & { due_key: string }>(`select p.due_key, p.id, p.amount::float8 amount, p.paid_on::text as on, p.note, st.full_name as by from public.pay_payments p left join public.staff st on st.id = p.created_by where p.side = $1 and p.entity = $2 order by p.paid_on, p.created_at`, [side, entity]),
+    q<Paid & { due_key: string }>(`select p.due_key, p.id, p.less, p.amount::float8 amount, p.paid_on::text as on, p.note, st.full_name as by from public.pay_payments p left join public.staff st on st.id = p.created_by where p.side = $1 and p.entity = $2 order by p.paid_on, p.created_at`, [side, entity]),
   ]);
   const paint = new Map(colours.map((c) => [c.k, c.colour])), part = (v: unknown) => s(v).trim().replace(/\s+/g, " ").toUpperCase();
   return rows.map((r, i) => lineOf(side, entity, r, i + 1, today, paint.get(`${part(r.invoice_no)}|${part(r.party)}`), changes.filter((c) => c.due_key === r.due_key), paid.filter((p) => p.due_key === r.due_key)));
@@ -117,22 +117,23 @@ export async function missingInvoices(entity: Entity, side: "in" | "out"): Promi
   return rows.map((r) => ({ doc_key: s(r.doc_key), invoice_no: s(r.invoice_no), day: sheetDay(r.invoice_date), party: s(r.party), amount: Number(r.amount), person: s(r.person), url: web(r.file_url) }));
 }
 
-export type Announced = { id: string; party: string; amount: number; day: string; reference: string | null; from: string; subject: string; mail: string | null; entity: string | null; said: MailLine[]; picks: Pick[] };
+export type Announced = { id: string; party: string; amount: number; day: string; reference: string | null; from: string; subject: string; mail: string | null; entity: string | null; said: MailLine[]; picks: Pick[]; /** why it seems to be entered already */ already: string | null };
 /** Payments found in the mail that nobody has dealt with, each with the invoices it seems to pay. A payment that names no company of ours shows on both sheets. */
 export async function announced(entity: Entity, side: "in" | "out"): Promise<Announced[]> {
-  const mails = await q<Raw & { lines: MailLine[] }>(`select id, entity, party, amount::float8 amount, paid_on::text paid_on, reference, from_addr, subject, mailbox_id, gmail_thread_id, lines from public.pay_mails where status = 'new' and side = $1 order by received_at desc limit 60`, [side]);
+  const mails = await q<Raw & { lines: MailLine[] }>(`select id, entity, party, amount::float8 amount, paid_on::text paid_on, reference, from_addr, subject, mailbox_id, gmail_thread_id, lines from public.pay_mails where status = 'new' and side = $1 order by received_at desc limit 120`, [side]);
   if (!mails.length) return [];
-  const open = await q<OpenRow>(side === "in"
-    ? `select 'in' side, due_key as key, entity, invoice_no, party, pending::float8 pending, invoice_date::text date from public.v_receivables where pending >= 0.5`
-    : `select 'out' side, due_key as key, entity, invoice_no, vendor party, pending::float8 pending, invoice_date::text date from public.v_payables where pending >= 0.5
-       union all select 'exp', due_key, entity, invoice_no, vendor, pending::float8, invoice_date::text from public.v_exp_due where pending >= 0.5`);
+  const [done, open] = await Promise.all([q<DoneInvoice>(`select entity, invoice_no, party, amount::float8 amount, last_pending::float8 last_pending, done_on::text done_on from public.v_pay_done where side ${side === "in" ? "= 'in'" : "in ('out', 'exp')"}`), q<OpenRow>(side === "in"
+    ? `select 'in' side, due_key as key, entity, invoice_no, party, pending::float8 pending, received::float8 received, invoice_date::text date from public.v_receivables where pending >= 0.5`
+    : `select 'out' side, due_key as key, entity, invoice_no, vendor party, pending::float8 pending, paid::float8 received, invoice_date::text date from public.v_payables where pending >= 0.5
+       union all select 'exp', due_key, entity, invoice_no, vendor, pending::float8, paid::float8, invoice_date::text from public.v_exp_due where pending >= 0.5`)]);
   return mails.flatMap((m) => {
     const picks = matchPayment({ party: m.party as string | null, amount: Number(m.amount), lines: m.lines ?? [] }, m.entity ? open.filter((o) => o.entity === m.entity) : open);
-    if (side === "out" && !picks.length) return []; // a transfer to someone who is on no pending list: a refund, a salary, a transporter paid at once
+    const already = alreadyIn({ party: m.party as string | null, amount: Number(m.amount), paid_on: m.paid_on as string | null, lines: m.lines ?? [] }, m.entity ? done.filter((d) => d.entity === m.entity) : done, m.entity ? open.filter((o) => o.entity === m.entity) : open);
+    if (side === "out" && !picks.length && !already) return []; // a transfer to someone who is on no pending list: a refund, a salary, a transporter paid at once
     // which sheet it belongs on: where its invoices are, else the company the mail named, else the first
     const home = picks.find((p) => p.on)?.entity ?? m.entity ?? picks[0]?.entity ?? "SPF";
     if (home !== entity) return [];
     return [{ id: s(m.id), party: s(m.party), amount: Number(m.amount), day: sheetDay(m.paid_on), reference: (m.reference as string) ?? null, from: s(m.from_addr), subject: s(m.subject), entity: (m.entity as string) ?? null,
-      mail: m.mailbox_id && m.gmail_thread_id ? `/mail/mailbox?${new URLSearchParams({ mb: s(m.mailbox_id), t: s(m.gmail_thread_id) })}` : null, said: m.lines ?? [], picks }];
+      mail: m.mailbox_id && m.gmail_thread_id ? `/mail/mailbox?${new URLSearchParams({ mb: s(m.mailbox_id), t: s(m.gmail_thread_id) })}` : null, said: m.lines ?? [], picks, already }];
   });
 }

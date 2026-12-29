@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDownAZ, ArrowUpAZ, Check, Filter, RotateCcw } from "lucide-react";
-import { tell } from "@/lib/ask";
+import { askYes, tell } from "@/lib/ask";
 import { keepPayRow, markPaid, setPayCell, unmarkPaid } from "@/lib/pay/actions";
 import type { Column, Line } from "@/lib/pay/columns";
 import { offerUndo } from "@/lib/undo";
@@ -158,14 +158,16 @@ function HeadBox({ column, lines, chosen, sort, onClose, onSort, onPick }: { col
 /** Money on one invoice: enter what came in (or was paid), see what was entered before, set the colour. When nothing is left the invoice moves to Done. */
 function MoneyBox({ line: l, canRemove, onClose, onColour }: { line: Line; canRemove: boolean; onClose: () => void; onColour: (v: string) => void }) {
   const router = useRouter();
-  const [amount, setAmount] = useState(String(l.pending)), [on, setOn] = useState(today), [note, setNote] = useState(""), [error, setError] = useState("");
+  const [amount, setAmount] = useState(String(l.pending)), [on, setOn] = useState(today), [note, setNote] = useState(""), [close, setClose] = useState(false), [error, setError] = useState("");
   const [busy, start] = useTransition();
   const n = Number(amount.replace(/[₹,\s]/g, "")), left = Math.round((l.pending - n) * 100) / 100;
   const got = l.side === "in" ? "received" : "paid", box = "mt-1 w-full rounded-md border border-line bg-field px-3 py-2 text-[0.95rem]";
+  const shut = close && left >= 0.01, finished = left < 0.5 || shut;
   const submit = () => start(async () => {
-    const r = await markPaid(l.side, l.key, n, on, note);
+    if (shut && left > l.amount * 0.05 && !(await askYes(`Close the remaining ₹${inr.format(left)}? It is more than 5% of the invoice, and it will no longer be asked for.`, "Close it", true))) return;
+    const r = await markPaid(l.side, l.key, n, on, note, shut);
     if (!r.ok) return setError(r.error);
-    offerUndo({ label: `₹${inr.format(n)} ${l.side === "in" ? "received from" : "paid to"} ${l.party}${left < 0.5 ? ". Moved to Done" : ""}`, undo: () => unmarkPaid(r.id) });
+    offerUndo({ label: `₹${inr.format(n)} ${l.side === "in" ? "received from" : "paid to"} ${l.party}${finished ? ". Moved to Done" : ""}`, undo: () => unmarkPaid(r.id) });
     onClose(); router.refresh();
   });
   return (
@@ -178,15 +180,16 @@ function MoneyBox({ line: l, canRemove, onClose, onColour }: { line: Line; canRe
         <label className="text-[0.82rem] font-medium text-muted">Money {got} (₹)<input data-first inputMode="decimal" className={box + " num"} value={amount} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="text-[0.82rem] font-medium text-muted">Date<input type="date" max={today()} className={box} value={on} onChange={(e) => setOn(e.target.value)} /></label>
         <label className="text-[0.82rem] font-medium text-muted sm:col-span-2">Remark or UTR (optional)<input className={box} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        {n > 0 && left >= 0.01 && <label className="flex items-start gap-2 text-[0.88rem] sm:col-span-2"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={close} onChange={(e) => setClose(e.target.checked)} /><span>No more will come: close the remaining ₹{inr.format(left)} (TDS, charges, rounding)</span></label>}
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <button type="submit" disabled={busy || !(n > 0) || left < -0.5} className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-[0.92rem] font-semibold text-white hover:bg-brand-dark disabled:opacity-50"><Check className="h-4 w-4" /> {busy ? "Saving…" : left < 0.5 && n > 0 ? "Save and move to Done" : "Save"}</button>
-          <span className="text-[0.86rem] text-muted">{!(n > 0) ? "Type the amount" : left < -0.5 ? "That is more than is pending" : left < 0.5 ? "Nothing stays pending" : `₹${inr.format(left)} stays pending`}</span>
+          <button type="submit" disabled={busy || !(n > 0) || left < -0.5} className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-[0.92rem] font-semibold text-white hover:bg-brand-dark disabled:opacity-50"><Check className="h-4 w-4" /> {busy ? "Saving…" : finished && n > 0 ? "Save and move to Done" : "Save"}</button>
+          <span className="text-[0.86rem] text-muted">{!(n > 0) ? "Type the amount" : left < -0.5 ? "That is more than is pending" : finished ? "Nothing stays pending" : `₹${inr.format(left)} stays pending`}</span>
         </div>
         {error && <p role="status" className="text-[0.86rem] font-medium text-bad sm:col-span-2">{error}</p>}
       </form>
       {l.paid.length > 0 && (
         <div className="mt-4 border-t border-line pt-3"><h3 className="text-[0.84rem] font-semibold">Entered here</h3>
-          <ul className="mt-1 divide-y divide-line text-[0.88rem]">{l.paid.map((p) => <li key={p.id} className="flex flex-wrap items-center gap-x-3 py-1.5"><b className="num">₹{inr.format(p.amount)}</b><span>{day(p.on)}</span><span className="min-w-0 flex-1 text-muted">{[p.note, p.by && `by ${p.by}`].filter(Boolean).join(" · ")}</span>{canRemove && <RemoveButton kind="pay_payment" id={p.id} label="Take back" done="Payment taken back" question={`Take back the payment of ₹${inr.format(p.amount)}? The money goes back to pending.`} />}</li>)}</ul></div>
+          <ul className="mt-1 divide-y divide-line text-[0.88rem]">{l.paid.map((p) => <li key={p.id} className="flex flex-wrap items-center gap-x-3 py-1.5"><b className="num">₹{inr.format(p.amount)}</b><span>{day(p.on)}</span><span className="min-w-0 flex-1 text-muted">{[p.less ? "closed, not money (TDS, charges, rounding)" : p.note, p.by && `by ${p.by}`].filter(Boolean).join(" · ")}</span>{canRemove && <RemoveButton kind="pay_payment" id={p.id} label="Take back" done="Payment taken back" question={`Take back the payment of ₹${inr.format(p.amount)}? The money goes back to pending.`} />}</li>)}</ul></div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-[0.86rem]">
         <span className="flex items-center gap-1.5 text-muted">Colour {([["green", "#00ff00"], ["red", "#ff0000"], ["none", "#ffffff"]] as const).map(([k, c]) => <button key={k} type="button" aria-label={`Colour ${k}`} title={k === "none" ? "No colour" : k} aria-pressed={`#${l.colour}` === c} onClick={() => { onColour(k); onClose(); }} className={"h-6 w-6 rounded border-2 " + (`#${l.colour}` === c ? "border-brand" : "border-line")} style={{ background: c }} />)}</span>
