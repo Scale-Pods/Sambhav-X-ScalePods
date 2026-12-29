@@ -39,7 +39,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         {filtered && <Link href="/activity" className="py-1.5 font-semibold text-brand hover:underline">Clear</Link>}
       </form>
       {lines.length === 0 ? <p className="px-5 py-10 text-center text-muted">Nothing recorded{filtered ? " for this choice" : " yet"}.</p> : (
-        <table className="whole-words w-full">
+        <table className="w-full">
           <thead className="border-b border-line bg-surface/60"><tr><Th>When</Th><Th>Who</Th><Th>What was done</Th><Th>Details</Th></tr></thead>
           <tbody className="divide-y divide-line">
             {lines.map((l) => (

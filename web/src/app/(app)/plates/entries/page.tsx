@@ -29,7 +29,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   if (total === 0) return <Card><p className="px-5 py-10 text-center text-muted">Nothing has been added by hand yet. {adder && <Link href="/plates/add" className="font-semibold text-brand hover:underline">Add stock</Link>}</p></Card>;
   return (
     <Card>
-      <table className="whole-words w-full">
+      <table className="w-full">
         <thead className="border-b border-line bg-surface/60"><tr><Th>Added by</Th><Th>What</Th><Th>Plate</Th><Th right>Pcs</Th><Th right>Kg</Th><Th>Details</Th><Th>{""}</Th></tr></thead>
         <tbody className="divide-y divide-line">
           {rows.map((r) => {

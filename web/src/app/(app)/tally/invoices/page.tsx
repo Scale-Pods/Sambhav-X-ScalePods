@@ -87,23 +87,24 @@ async function Body({ searchParams }: { searchParams: SP }) {
       <Card>
         {rows.length === 0 ? <p className="px-5 py-8 text-center text-muted">No invoices match.</p> : (
           <div>
-            <table className="w-full">
+            <table className="w-full max-lg:[&_td]:px-2 max-lg:[&_th]:px-2">
               <thead className="border-b border-line bg-surface/60"><tr>
-                <Th>Invoice</Th><Th>Date</Th><Th>Customer</Th><Th right>Amount</Th>
-                <Th>Customer PO</Th><Th>Certificates</Th><Th>Vehicle register</Th><Th>E-invoice</Th><Th>E-way</Th>
+                <Th below={<span className="mt-1.5 block">Date</span>}>Invoice</Th><Th>Customer</Th><Th right>Amount</Th>
+                <Th>Customer PO</Th><Th>Certificates</Th><Th term="Vehicle register" below={<><span className="mt-1.5 block">E-invoice</span><span className="mt-1.5 block">E-way bill</span></>}>Vehicle register</Th>
               </tr></thead>
               <tbody className="divide-y divide-line">
                 {rows.map((r) => (
                   <tr key={r.id} className="hover:bg-surface/60">
-                    <td className={td}><Link href={`/tally/invoices/${r.id}`} className="font-semibold text-brand hover:underline">{r.voucher_no}</Link>{/^x+$/i.test(r.voucher_no) && <span className="ml-1.5"><Badge tone="warning" info={PLACEHOLDER_INVOICE}>placeholder no.</Badge></span>}</td>
-                    <td className={td + " whitespace-nowrap"}>{dateFmt(r.date)}</td>
-                    <td className={td + " max-w-[16rem] truncate"} title={r.party ?? ""}>{(r.party ?? "").replace(/\s*\((Sale|Pur|Rent)\)\s*$/i, "")}</td>
+                    <td className={td}><Link href={`/tally/invoices/${r.id}`} className="font-semibold text-brand hover:underline">{r.voucher_no}</Link>{/^x+$/i.test(r.voucher_no) && <span className="ml-1.5"><Badge tone="warning" info={PLACEHOLDER_INVOICE}>placeholder no.</Badge></span>}<div className="mt-0.5 whitespace-nowrap text-[0.82rem] text-muted">{dateFmt(r.date)}</div></td>
+                    <td className={td + " max-w-[16rem]"} title={r.party ?? ""}>{(r.party ?? "").replace(/\s*\((Sale|Pur|Rent)\)\s*$/i, "")}</td>
                     <td className={td + " num text-right"}>{rs(r.amount)}</td>
                     <td className={td}>{po(r)}{r.po_ref && !r.verbal && <span className="ml-1.5 text-[0.78rem] text-muted">{r.po_ref}</span>}</td>
                     <td className={td}>{cert(r)}</td>
-                    <td className={td}><Dot on={r.in_register > 0} label={r.in_register > 0 ? "In the vehicle register" : "Not in the vehicle register (it ends 29 Sep 2026)"} /></td>
-                    <td className={td}><Dot on={r.has_irn} label={r.has_irn ? "IRN in Tally" : "No IRN in Tally"} /></td>
-                    <td className={td}><Dot on={Boolean(r.eway_bill_no)} label={r.eway_bill_no ?? "No e-way bill in Tally"} /></td>
+                    <td className={td}>
+                      <div className="flex items-center gap-1.5"><Dot on={r.in_register > 0} label={r.in_register > 0 ? "In the vehicle register" : "Not in the vehicle register (it ends 29 Sep 2026)"} /><span className="text-[0.78rem] text-muted">Register</span></div>
+                      <div className="flex items-center gap-1.5"><Dot on={r.has_irn} label={r.has_irn ? "IRN in Tally" : "No IRN in Tally"} /><span className="text-[0.78rem] text-muted">E-invoice</span></div>
+                      <div className="flex items-center gap-1.5"><Dot on={Boolean(r.eway_bill_no)} label={r.eway_bill_no ?? "No e-way bill in Tally"} /><span className="text-[0.78rem] text-muted">E-way</span></div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

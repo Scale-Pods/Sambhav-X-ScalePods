@@ -29,8 +29,8 @@ async function Body() {
     { label: "Name", cell: (p) => <Link href={`/team/${p.id}`} className="font-semibold text-brand hover:underline">{p.full_name}</Link>, nowrap: false },
     { label: "Role", cell: (p) => roleName(p.role) },
     { label: "Sign-in", cell: (p) => !p.auth_user_id ? <Badge tone="neutral">No login yet</Badge> : (
-      <span className="block [overflow-wrap:anywhere]">
-        {shownId(p.email)} {!p.active && <Badge tone="warning">Switched off</Badge>}
+      <span className="block">
+        {shownId(p.email).split("@").flatMap((x, i) => (i ? [<wbr key={i} />, "@" + x] : [x]))} {!p.active && <Badge tone="warning">Switched off</Badge>}
         <span className="block text-[0.76rem] text-muted">{p.last_in ? `last in ${p.last_in}` : "not signed in yet"}</span>
       </span>
     ), nowrap: false },
@@ -45,7 +45,7 @@ async function Body() {
   const withLogin = people.filter((p) => p.auth_user_id).length;
   return (
     <Card title={`${people.length} people, ${withLogin} with a login`} aside={<Link href="/team/new" className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-[0.85rem] font-semibold text-white hover:bg-brand-dark"><Plus className="h-4 w-4" /> Add person</Link>}>
-      <PayTable cols={cols} rows={people} wholeWords />
+      <PayTable cols={cols} rows={people} />
     </Card>
   );
 }

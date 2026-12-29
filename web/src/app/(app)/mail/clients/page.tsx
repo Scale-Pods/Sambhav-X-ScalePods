@@ -24,7 +24,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const link = linker("/mail/clients", sp);
   const cols: Col<ClientRow>[] = [
     { key: "client_name", label: "Client", cell: (r) => <span className="font-semibold">{r.client_name}</span>, nowrap: false },
-    { key: "email", label: "Email", cell: (r) => r.email },
+    { key: "email", label: "Email", under: "Client", cell: (r) => (r.email ? <span className="[overflow-wrap:anywhere]">{r.email.split("@").flatMap((x, i) => (i ? [<wbr key={i} />, "@" + x] : [x]))}</span> : null) },
     { key: "grade", label: "Grade", cell: (r) => r.grade },
     { key: "enquiries", kind: "number", label: "Enquiries", right: true, cell: (r) => r.enquiries },
     { key: "quotations", kind: "number", label: "Quotations", right: true, cell: (r) => r.quotations },

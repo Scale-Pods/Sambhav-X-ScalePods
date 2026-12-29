@@ -29,7 +29,7 @@ export { day };
  * on smaller screens each row becomes a card. With `list` (the list's name for the server) or `values` (for a short list filtered in memory),
  * every column that has a `key` gets a Google-Sheets-style menu to sort and filter it.
  */
-export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values, wholeWords, pick, late }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]>; wholeWords?: boolean; pick?: (r: T) => Item; late?: boolean }) {
+export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, values, pick, late }: { cols: Col<T>[]; rows: T[]; empty?: string; list?: string; values?: Record<string, ColValue[]>; pick?: (r: T) => Item; late?: boolean }) {
   const menus = Boolean(list || values);
   const wide = cols.length > 9;
   // `late`: keep the cards until 1280px, for a register that keeps its words whole and so needs more room
@@ -72,7 +72,7 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
           </div>
         ))}
       </div>
-      <table className={onlyTable + " w-full" + (wholeWords ? " whole-words" : "")}>
+      <table className={onlyTable + " w-full"}>
         <thead className="border-b border-line bg-surface/60">
           <tr>{shown.map((c) => (
             <Th key={c.label} right={c.right} info={c.info} term={c.label} className={wide ? "px-2.5" : ""}
@@ -83,7 +83,7 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
           {rows.length === 0 && <tr><td colSpan={shown.length} className="px-5 py-10 text-center text-muted">{empty}</td></tr>}
           {rows.map((r, i) => (
             <tr key={i} className="hover:bg-surface/60">
-              {shown.map((c, j) => <td key={c.label} className={cell + (c.right ? " num whitespace-nowrap text-right" : "") + (c.nowrap === true || c.kind === "date" ? " whitespace-nowrap" : " [overflow-wrap:anywhere]")}>{j === 0 && pick && <Tick item={pick(r)} />}{c.cell(r)}{stacked(r, c)}</td>)}
+              {shown.map((c, j) => <td key={c.label} className={cell + (c.right ? " num whitespace-nowrap text-right" : "") + (c.nowrap === true || c.kind === "date" ? " whitespace-nowrap" : "")}>{j === 0 && pick && <Tick item={pick(r)} />}{c.cell(r)}{stacked(r, c)}</td>)}
             </tr>
           ))}
         </tbody>

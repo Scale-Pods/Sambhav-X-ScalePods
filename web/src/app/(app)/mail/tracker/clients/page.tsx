@@ -12,6 +12,18 @@ export const metadata = { title: "Mail clients · Sambhav Stock" };
 type SP = Promise<Record<string, string | undefined>>;
 const field = "rounded-md border border-line bg-field px-2 py-1.5 text-[0.85rem] text-ink";
 
+/** A company can have dozens of addresses: the three it writes from most are shown, the others open on a press. */
+function Contacts({ all }: { all: string | null }) {
+  const list = (all ?? "").split(/, (?=[^,<>]*<)/).filter(Boolean);
+  const line = (x: string) => <span key={x} className="block">{x.split("@").flatMap((p, i) => (i ? [<wbr key={i} />, "@" + p] : [p]))}</span>;
+  return (
+    <span className="block [overflow-wrap:break-word]">
+      {list.slice(0, 3).map(line)}
+      {list.length > 3 && <details><summary className="cursor-pointer text-[0.8rem] font-medium text-brand">{list.length - 3} more</summary>{list.slice(3).map(line)}</details>}
+    </span>
+  );
+}
+
 export default function TrackerClients({ searchParams }: { searchParams: SP }) {
   return <Suspense fallback={<Card><Skeleton rows={12} /></Card>}><Body searchParams={searchParams} /></Suspense>;
 }
@@ -25,13 +37,13 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const link = linker("/mail/tracker/clients", sp);
   const cols: Col<ClientRow>[] = [
     { label: "Client", cell: (r) => <Link href={`/mail/tracker/clients/${r.id}`} className="font-semibold text-brand hover:underline">{r.name}</Link> },
-    { label: "Company", cell: (r) => r.company },
-    { label: "City", cell: (r) => [r.city, r.country].filter(Boolean).join(", ") },
-    { label: "Contacts", cell: (r) => <span className="block lg:min-w-[14rem]">{r.contacts}</span> },
+    { label: "Company", under: "Client", cell: (r) => r.company },
+    { label: "City", under: "Client", cell: (r) => [r.city, r.country].filter(Boolean).join(", ") },
+    { label: "Contacts", cell: (r) => <Contacts all={r.contacts} /> },
     { label: "Inquiries", right: true, cell: (r) => r.inquiries },
-    { label: "Won", right: true, cell: (r) => r.won },
-    { label: "Lost", right: true, cell: (r) => r.lost },
-    { label: "No reply", right: true, cell: (r) => r.no_reply },
+    { label: "Won", under: "Inquiries", tag: "Won", right: true, cell: (r) => r.won || null },
+    { label: "Lost", under: "Inquiries", tag: "Lost", right: true, cell: (r) => r.lost || null },
+    { label: "No reply", under: "Inquiries", tag: "No reply", right: true, cell: (r) => r.no_reply || null },
     { label: "Last contact", nowrap: true, cell: (r) => day(r.last_contact) },
     { label: "Owner", cell: (r) => r.owner },
   ];
@@ -60,7 +72,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         <button className="rounded-md bg-brand px-3.5 py-1.5 text-[0.85rem] font-medium text-white hover:bg-brand-dark">Show</button>
       </form>
       <Card title="Clients found in mail">
-        <PayTable wholeWords cols={cols} rows={d.rows} empty="No clients yet. They appear once mail has been analysed and the daily run has passed." />
+        <PayTable cols={cols} rows={d.rows} empty="No clients yet. They appear once mail has been analysed and the daily run has passed." />
         <ListFooter total={d.total} page={f.page} pages={d.pages} size={PAGE} hrefFor={(n) => link({ page: n })} format={(v) => String(v)} />
       </Card>
     </>

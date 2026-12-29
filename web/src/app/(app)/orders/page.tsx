@@ -58,7 +58,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                   {o.openOldest.map((r) => (
                     <tr key={r.order_key} className="hover:bg-surface/60">
                       <td className={td}><Link href={orderHref(r.order_no, r.order_key)} className="font-semibold text-brand hover:underline">{r.order_no}</Link></td>
-                      <td className={td + " max-w-[12rem] truncate"} title={r.client ?? ""}>{r.client}</td>
+                      <td className={td + " max-w-[12rem]"}>{r.client}</td>
                       <td className={td + " whitespace-nowrap"}>{day(r.etd)}</td>
                       <td className={td + " num text-right"}>{r.done_lines}/{r.lines}</td>
                     </tr>

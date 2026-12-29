@@ -73,7 +73,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
         <ParamSelect name="show" label="Show" value={p.show} options={[{ value: "all", label: "All orders" }, { value: "open", label: "Open" }, { value: "late", label: "Open and late" }, { value: "complete", label: "Complete" }, { value: "closed", label: "Closed" }]} /></>}>
       <Card title="Orders" aside={canUploadDocs(me?.role) && <Link href="/orders/new" className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-[0.85rem] font-semibold text-white hover:bg-brand-dark"><Plus className="h-4 w-4" /> Add order</Link>}>
         <Selection kind="order" page={archive ? d.rows.map(orderItem) : []} total={d.total} list="orders" noun="orders">
-          <PayTable list="orders" cols={cols} rows={d.rows} pick={archive ? orderItem : undefined} wholeWords late />
+          <PayTable list="orders" cols={cols} rows={d.rows} pick={archive ? orderItem : undefined} late />
         </Selection>
         <ListFooter total={d.total} sum={d.sum} sumLabel="Lines" page={d.page} pages={d.pages} size={PAGE_SIZE} hrefFor={(n) => link({ page: n })} format={(v) => v.toLocaleString("en-IN")} />
       </Card>

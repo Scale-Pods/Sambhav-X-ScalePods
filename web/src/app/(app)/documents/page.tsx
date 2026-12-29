@@ -69,21 +69,27 @@ async function Body({ searchParams }: { searchParams: SP }) {
           <div>
             <table className="w-full">
               <thead><tr className="border-b border-line">
-                <Th>File</Th><Th info="What the document was read as: a customer PO, an enquiry, a vendor invoice or a mill certificate.">Kind</Th><Th info="The buyer, vendor or mill named on the document.">From</Th><Th info="The number on the document: PO number, invoice number or certificate number.">Ref</Th><Th>Date</Th>
-                <Th right>Lines</Th><Th right>Checks</Th><Th info="Reading: still being read. To review: waiting for a person to check and confirm. Confirmed: approved. Rejected: not usable. Not read: could not be read. Copy: the same file was uploaded before.">Status</Th><Th info="When the file was uploaded.">Uploaded</Th>{canDecide(me?.role) && <th />}
+                <Th info="The file, and what it was read as: a customer PO, an enquiry, a vendor invoice or a mill certificate.">File and kind</Th>
+                <Th info="The buyer, vendor or mill named on the document, its number (PO, invoice or certificate) and its date.">From, number and date</Th>
+                <Th info="What the checks found, and how many lines were read.">Checks</Th>
+                <Th info="Reading: still being read. To review: waiting for a person to check and confirm. Confirmed: approved. Rejected: not usable. Not read: could not be read. Copy: the same file was uploaded before.">Status and uploaded</Th>{canDecide(me?.role) && <th />}
               </tr></thead>
               <tbody className="divide-y divide-line">
                 {rows.map((d) => (
                   <tr key={d.id} className="hover:bg-surface/60">
-                    <td className={td + " max-w-[16rem]"}><span className="flex items-center">{canDecide(me?.role) && <Tick item={docItem(d)} />}<Link href={`/documents/${d.id}`} className="block min-w-0 truncate font-semibold text-brand hover:underline" title={d.original_filename}>{d.original_filename}</Link></span></td>
-                    <td className={td}>{d.kind ? (KIND[d.kind] ?? d.kind) : ""}{d.kind && d.firm === false ? <span className="ml-1 text-muted">(not an order)</span> : null}</td>
-                    <td className={td + " max-w-[14rem] truncate"}>{d.buyer}</td>
-                    <td className={td}>{d.ref}</td>
-                    <td className={td + " whitespace-nowrap"}>{d.doc_date}</td>
-                    <td className={td + " text-right"}>{d.lines ?? ""}</td>
-                    <td className={td + " text-right"}>{d.amber ? <Badge tone="warning">{d.amber} to check</Badge> : d.kind ? <span className="text-ok">clear</span> : null}{d.second ? <span className="ml-1.5 text-[0.75rem] text-muted" title="Read twice: the stronger model checked it">×2</span> : null}</td>
-                    <td className={td}>{status(d)}</td>
-                    <td className={td + " whitespace-nowrap text-muted"}>{when(d.created_at)}{d.uploaded_by ? ` · ${d.uploaded_by.split(" ")[0]}` : ""}</td>
+                    <td className={td}>
+                      <span className="flex items-start">{canDecide(me?.role) && <Tick item={docItem(d)} />}<Link href={`/documents/${d.id}`} className="block min-w-0 font-semibold text-brand [overflow-wrap:anywhere] hover:underline" title={d.original_filename}>{d.original_filename}</Link></span>
+                      {d.kind && <div className="mt-0.5 text-[0.82rem] text-muted">{KIND[d.kind] ?? d.kind}{d.firm === false ? " (not an order)" : ""}</div>}
+                    </td>
+                    <td className={td}>
+                      {d.buyer}
+                      <div className="mt-0.5 text-[0.82rem] text-muted empty:hidden [overflow-wrap:anywhere]">{[d.ref, d.doc_date].filter(Boolean).join(" · ")}</div>
+                    </td>
+                    <td className={td}>
+                      {d.amber ? <Badge tone="warning">{d.amber} to check</Badge> : d.kind ? <span className="text-ok">clear</span> : null}{d.second ? <span className="ml-1.5 text-[0.75rem] text-muted" title="Read twice: the stronger model checked it">×2</span> : null}
+                      {d.lines ? <div className="mt-0.5 text-[0.82rem] text-muted">{d.lines} {Number(d.lines) === 1 ? "line" : "lines"}</div> : null}
+                    </td>
+                    <td className={td}>{status(d)}<div className="mt-0.5 text-[0.82rem] text-muted">{when(d.created_at)}{d.uploaded_by ? ` · ${d.uploaded_by.split(" ")[0]}` : ""}</div></td>
                     {canDecide(me?.role) && <td className={td + " text-right"}><ArchiveOne kind="document" item={docItem(d)} /></td>}
                   </tr>
                 ))}

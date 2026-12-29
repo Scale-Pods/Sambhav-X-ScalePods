@@ -41,8 +41,8 @@ async function Body({ searchParams }: { searchParams: SP }) {
           <div>
             <table className="w-full">
               <thead><tr className="border-b border-line">
-                <Th>Draft</Th><Th>Customer</Th><Th>PO / ref</Th><Th>Date</Th>
-                <Th right>Lines</Th><Th right info="The total amount in rupees, as read from the document.">Total</Th><Th info="Open: waiting to be worked on. Set aside: someone decided not to use it. Done: it has been used.">Status</Th><Th info="The date the draft was created from the confirmed document.">Made</Th>
+                <Th>Draft</Th><Th>Customer</Th><Th>PO / ref and date</Th>
+                <Th right info="The total amount in rupees, as read from the document.">Total and lines</Th><Th info="Open: waiting to be worked on. Set aside: someone decided not to use it. Done: it has been used. Below it, when the draft was made from the confirmed document.">Status and made</Th>
               </tr></thead>
               <tbody className="divide-y divide-line">
                 {rows.map((d) => (
@@ -52,12 +52,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
                       <span className="block truncate font-medium" title={d.customer_name ?? ""}>{d.customer_name ?? "—"}</span>
                       {d.tally_ledger ? <span className="text-[0.78rem] text-ok">in Tally</span> : <span className="text-[0.78rem] text-muted">not matched in Tally</span>}
                     </td>
-                    <td className={td}>{d.po_no ?? d.doc_no ?? ""}</td>
-                    <td className={td + " whitespace-nowrap"}>{d.doc_date ?? ""}</td>
-                    <td className={td + " text-right"}>{d.lines}</td>
-                    <td className={td + " num text-right"}>{rs(d.total_amount)}</td>
-                    <td className={td}><Badge tone={d.status === "open" ? "warning" : d.status === "promoted" ? "ok" : "neutral"} info={d.status === "open" ? "Waiting to be worked on." : d.status === "dismissed" ? "Someone decided not to use this draft." : "This draft has been used."}>{d.status === "open" ? "Open" : d.status === "dismissed" ? "Set aside" : "Done"}</Badge></td>
-                    <td className={td + " whitespace-nowrap text-muted"}>{when(d.created_at)}{d.created_by ? ` · ${d.created_by.split(" ")[0]}` : ""}</td>
+                    <td className={td}><span className="[overflow-wrap:anywhere]">{d.po_no ?? d.doc_no ?? ""}</span><div className="mt-0.5 whitespace-nowrap text-[0.82rem] text-muted">{d.doc_date ?? ""}</div></td>
+                    <td className={td + " num text-right"}>{rs(d.total_amount)}<div className="mt-0.5 text-[0.82rem] text-muted">{d.lines} {Number(d.lines) === 1 ? "line" : "lines"}</div></td>
+                    <td className={td}><Badge tone={d.status === "open" ? "warning" : d.status === "promoted" ? "ok" : "neutral"} info={d.status === "open" ? "Waiting to be worked on." : d.status === "dismissed" ? "Someone decided not to use this draft." : "This draft has been used."}>{d.status === "open" ? "Open" : d.status === "dismissed" ? "Set aside" : "Done"}</Badge><div className="mt-0.5 text-[0.82rem] text-muted">{when(d.created_at)}{d.created_by ? ` · ${d.created_by.split(" ")[0]}` : ""}</div></td>
                   </tr>
                 ))}
               </tbody>

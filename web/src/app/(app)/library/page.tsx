@@ -90,7 +90,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
       </div>
       <Card>
         <Selection kind="library" page={remove ? rows.map(item) : []} total={rows.length} noun="files">
-          <PayTable cols={cols} rows={rows} pick={remove ? item : undefined} wholeWords late
+          <PayTable cols={cols} rows={rows} pick={remove ? item : undefined} late
             empty={search ? "No stored file matches." : "Nothing stored here yet."} />
         </Selection>
         {total > rows.length && <p className="border-t border-line px-5 py-3 text-[0.84rem] text-muted">Showing the newest {rows.length} of {total.toLocaleString("en-IN")}. Search to find older ones.</p>}

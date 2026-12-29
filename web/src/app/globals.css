@@ -125,15 +125,11 @@ table:not(.no-grid) :is(th, td):not(:last-child) { border-right: 1px solid var(-
 table:not(.no-grid) :is(th, td) { border-bottom-color: var(--grid); }
 table:not(.no-grid) tr { border-color: var(--grid); }
 
-/* No sideways scrolling: every table fits the width of the screen and only the page scrolls up and down. Long text wraps (inside a
-   long word too, when it must) instead of pushing the table wider; below 1280px even cells marked "no wrap" wrap, except numbers. */
+/* No sideways scrolling: every table fits the width of the screen and only the page scrolls up and down. Text wraps between words; a column is
+   never squeezed until words split ("Maharasht-ra", one letter a line). A list too wide for a laptop stacks related columns (PayTable's `under`);
+   a very long unbroken value (an address, a file name) gets its own break points. Below 1280px even cells marked "no wrap" wrap, except numbers. */
 main table { max-width: 100%; }
-main table :is(td, th) { overflow-wrap: anywhere; }
-/* A heading is never broken inside a word: "Salesperson" one letter a line cannot be read. */
-main table thead th { overflow-wrap: break-word; }
-/* For a table with one very long column (the clients list's contacts): words break only when they must, so that column cannot squeeze the
-   others down to one letter a line. */
-main table.whole-words :is(td, th) { overflow-wrap: break-word; }
+main table :is(td, th) { overflow-wrap: break-word; }
 /* The one exception: a copy of a Google Sheet (Dispatch FMS) keeps each cell on one line and scrolls sideways inside its own box, as the sheet does. */
 main table.sheet-grid { max-width: none; }
 main table.sheet-grid :is(td, th) { overflow-wrap: normal !important; white-space: nowrap !important; }

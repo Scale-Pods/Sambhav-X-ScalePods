@@ -40,7 +40,7 @@ export async function ArchivedList({ section, base, title, searchParams }: { sec
       </div>
       <Card title={title}>
         <Selection kind="restore" page={d.rows.map(pick)} total={d.total} list={`archived-${section}`} noun="items">
-          <PayTable cols={cols} rows={d.rows} pick={pick} empty={search ? "Nothing archived matches." : "Nothing has been archived."} wholeWords />
+          <PayTable cols={cols} rows={d.rows} pick={pick} empty={search ? "Nothing archived matches." : "Nothing has been archived."} />
         </Selection>
         <ListFooter total={d.total} page={d.page} pages={d.pages} size={ARCHIVE_PAGE} hrefFor={(n) => link({ page: n })} format={(v) => String(v)} />
       </Card>
