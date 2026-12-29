@@ -36,22 +36,22 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const link = linker("/payments/payables", sp);
   const cols: Col<PayableRow>[] = [
     { key: "vendor", label: "Supplier", cell: (r) => <span className="font-semibold">{r.vendor}{r.app_id && <span className="ml-1.5"><Badge tone="info">added here</Badge></span>}</span>, nowrap: false },
-    { key: "entity", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
+    { key: "entity", label: "Company", under: "Supplier", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
     { key: "invoice_no", label: "Invoice", info: "The invoice number as typed in the payment sheet.", cell: (r) => r.invoice_no },
-    { key: "invoice_date", kind: "date", label: "Date", cell: (r) => day(r.invoice_date) },
+    { key: "invoice_date", kind: "date", label: "Date", under: "Invoice", cell: (r) => day(r.invoice_date) },
     { key: "due_date", kind: "date", label: "Due", info: "The payment date: the invoice date plus the credit days.", cell: (r) => day(r.due_date) },
-    { key: "purchased_for", label: "Bought for", cell: (r) => r.purchased_for },
-    { key: "broker", label: "Broker", cell: (r) => r.broker },
+    { key: "purchased_for", label: "Bought for", under: "Supplier", tag: "For", cell: (r) => r.purchased_for },
+    { key: "broker", label: "Broker", under: "Supplier", tag: "Broker", cell: (r) => r.broker },
     { key: "amount", kind: "number", label: "Invoice amount", right: true, cell: (r) => rupees2(r.amount) },
-    { key: "paid", kind: "number", label: "Advance", right: true, cell: (r) => (Number(r.paid) ? rupees2(r.paid) : "") },
-    { key: "tds", kind: "number", label: "TDS", right: true, cell: (r) => (Number(r.tds) ? rupees2(r.tds) : "") },
+    { key: "paid", kind: "number", label: "Advance", under: "Invoice amount", tag: "Advance", right: true, cell: (r) => (Number(r.paid) ? rupees2(r.paid) : "") },
+    { key: "tds", kind: "number", label: "TDS", under: "Invoice amount", tag: "TDS", right: true, cell: (r) => (Number(r.tds) ? rupees2(r.tds) : "") },
     { key: "pending", kind: "number", label: "To pay", right: true, cell: (r) => <span className="font-semibold">{rupees2(r.pending)}</span> },
-    { key: "overdue_days", kind: "number", label: "Late", right: true, cell: (r) => (Number(r.overdue_days) > 0 && Number(r.pending) > 0 ? <span className={Number(r.overdue_days) > 30 ? "font-semibold text-bad" : "text-warn"}>{r.overdue_days} d</span> : "") },
-    { key: "checked", label: "Checked", cell: (r) => (r.checked ? <Badge tone="ok">Checked</Badge> : null) },
-    { label: "Bill", info: "A link to the bill file (scan or PDF).", cell: (r) => <FileLink url={r.file_url} /> },
-    { label: "Bank", info: "The supplier's saved bank account. It fills the RTGS / NEFT form by itself. Kept under Bank details.", cell: (r) => { const a = banks.get(partyKey(r.vendor)); return a ? <Link prefetch={false} href="/payments/bank" title={`${a.holder}, ${a.bank}, ${a.ifsc}`} className="whitespace-nowrap text-[0.82rem] text-brand hover:underline">{a.bank.split(" ")[0]} {tail(a.account)}</Link> : null; } },
+    { key: "overdue_days", kind: "number", label: "Late", under: "Due", tag: "Late", right: true, cell: (r) => (Number(r.overdue_days) > 0 && Number(r.pending) > 0 ? <span className={Number(r.overdue_days) > 30 ? "font-semibold text-bad" : "text-warn"}>{r.overdue_days} d</span> : "") },
+    { key: "checked", label: "Checked", under: "Note", cell: (r) => (r.checked ? <Badge tone="ok">Checked</Badge> : null) },
+    { label: "Bill", group: "Bill", info: "A link to the bill file (scan or PDF).", cell: (r) => <FileLink url={r.file_url} /> },
+    { label: "Bank", under: "Bill", info: "The supplier's saved bank account. It fills the RTGS / NEFT form by itself. Kept under Bank details.", cell: (r) => { const a = banks.get(partyKey(r.vendor)); return a ? <Link prefetch={false} href="/payments/bank" title={`${a.holder}, ${a.bank}, ${a.ifsc}`} className="whitespace-nowrap text-[0.82rem] text-brand hover:underline">{a.bank.split(" ")[0]} {tail(a.account)}</Link> : null; } },
     { key: "remark", label: "Note", info: "The remark written against the bill in the payment sheet.", cell: (r) => r.remark, nowrap: false },
-    ...(edit || remove ? [{ label: "Actions", cell: (r: PayableRow) => (
+    ...(edit || remove ? [{ label: "Actions", under: "Bill", cell: (r: PayableRow) => (
       <span className="inline-flex items-center justify-end gap-1.5">
         {edit && Number(r.pending) > 0 && <MarkPaid key={`${r.due_key}|${r.pending}`} side="out" dueKey={r.due_key} pending={Number(r.pending)} label="Mark paid" who={r.vendor ?? "the supplier"} />}
         {remove && <ArchiveOne kind="payable" item={payableItem(r)} />}

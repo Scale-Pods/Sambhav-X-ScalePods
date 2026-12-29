@@ -26,16 +26,16 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const link = linker("/mail/quotations", sp);
   const cols: Col<QuoteRow>[] = [
     { key: "quote_no", label: "Quote no.", cell: (r) => <span className="font-semibold">{r.quote_no ?? ""}</span> },
-    { key: "quoted_at", kind: "date", label: "Date", cell: (r) => day(r.quoted_at) },
+    { key: "quoted_at", kind: "date", label: "Date", under: "Quote no.", cell: (r) => day(r.quoted_at) },
     { key: "client_name", label: "Client", cell: (r) => r.client_name, nowrap: false },
-    { key: "client_email", label: "Email", cell: (r) => r.client_email },
+    { key: "client_email", label: "Email", under: "Client", cell: (r) => r.client_email },
     { key: "subject", label: "Subject", cell: (r) => r.subject, nowrap: false },
-    { key: "material", label: "Material", cell: (r) => r.material },
-    { key: "qty", label: "Qty", cell: (r) => r.qty },
-    { key: "days", kind: "number", label: "Days", right: true, cell: (r) => r.days },
+    { key: "material", label: "Material", under: "Subject", cell: (r) => r.material },
+    { key: "qty", label: "Qty", under: "Subject", tag: "Qty", cell: (r) => r.qty },
+    { key: "days", kind: "number", label: "Days", under: "Follow-up", tag: "Days", right: true, cell: (r) => r.days },
     { label: "Follow-up", cell: (r) => (r.source_tab === "Won" ? <Badge tone="ok">Order won</Badge> : r.fu2 ? <Badge tone="ok">2 done</Badge> : r.fu1 ? <Badge tone="info">1 done</Badge> : Number(r.days) >= 3 ? <Badge tone="warning">Due</Badge> : null) },
     { key: "status", label: "Status", cell: (r) => r.status },
-    { label: "Mail", cell: (r) => (r.gmail_url && /^https?:\/\//i.test(r.gmail_url) ? <a href={r.gmail_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-brand hover:underline"><ExternalLink className="h-3.5 w-3.5" /> Open</a> : null) },
+    { label: "Mail", under: "Status", cell: (r) => (r.gmail_url && /^https?:\/\//i.test(r.gmail_url) ? <a href={r.gmail_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-brand hover:underline"><ExternalLink className="h-3.5 w-3.5" /> Open</a> : null) },
   ];
   return (
     <FilterShell grades={[]} hide={["book", "grade", "thickness", "unit"]}

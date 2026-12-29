@@ -10,7 +10,13 @@ import type { Item } from "@/lib/archive/types";
 import type { ColKind, ColValue } from "@/lib/colstate";
 
 /** One column. `key` is the field it shows (a column of the list's view): with it, the header gets the filter and sort menu. `kind` says how to sort and filter it. */
-export type Col<T> = { label: string; right?: boolean; info?: ReactNode | false; cell: (r: T) => ReactNode; nowrap?: boolean; key?: string; kind?: ColKind };
+export type Col<T> = {
+  label: string; right?: boolean; info?: ReactNode | false; cell: (r: T) => ReactNode; nowrap?: boolean; key?: string; kind?: ColKind;
+  /** In the table this column has no column of its own: it is written below the one with this label, so a long register fits a laptop. `tag` names the value there. */
+  under?: string; tag?: string;
+  /** The heading of a column that has others below it, when they have no sort menus of their own to say what they are. */
+  group?: string;
+};
 
 const day = (v: unknown) => {
   const iso = isoDay(v);
@@ -33,6 +39,14 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
   const head = (c: Col<T>) => (menus && c.key ? <ColumnMenu col={c.key} label={c.label} kind={c.kind} list={list} values={values?.[c.key]} right={c.right} /> : c.label);
   const labels = Object.fromEntries(cols.filter((c) => c.key).map((c) => [c.key!, c.label]));
   const first = cols[0];
+  const below = (host: Col<T>) => cols.filter((c) => c.under === host.label);
+  const shown = cols.filter((c) => !c.under); // the table's own columns; the cards on a phone list every one
+  const stacked = (r: T, host: Col<T>) => below(host).map((u) => {
+    const v = u.cell(r);
+    return v === null || v === undefined || v === false || v === "" ? null : (
+      <div key={u.label} className={"mt-0.5 text-[0.82rem] text-muted empty:hidden" + (u.right ? " whitespace-nowrap" : "")}>{u.tag && <span className="mr-1">{u.tag}</span>}{v}</div>
+    );
+  });
   return (
     <div>
       {menus && <ActiveFilters labels={labels} />}
@@ -60,13 +74,16 @@ export function PayTable<T>({ cols, rows, empty = "Nothing matches.", list, valu
       </div>
       <table className={onlyTable + " w-full" + (wholeWords ? " whole-words" : "")}>
         <thead className="border-b border-line bg-surface/60">
-          <tr>{cols.map((c) => <Th key={c.label} right={c.right} info={c.info} term={c.label} className={wide ? "px-2.5" : ""}>{head(c)}</Th>)}</tr>
+          <tr>{shown.map((c) => (
+            <Th key={c.label} right={c.right} info={c.info} term={c.label} className={wide ? "px-2.5" : ""}
+              below={below(c).filter((u) => u.key).map((u) => <span key={u.label} className="mt-1.5 block">{head(u)}</span>)}>{c.group ?? head(c)}</Th>
+          ))}</tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {rows.length === 0 && <tr><td colSpan={cols.length} className="px-5 py-10 text-center text-muted">{empty}</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={shown.length} className="px-5 py-10 text-center text-muted">{empty}</td></tr>}
           {rows.map((r, i) => (
             <tr key={i} className="hover:bg-surface/60">
-              {cols.map((c, j) => <td key={c.label} className={cell + (c.right ? " num whitespace-nowrap text-right" : "") + (c.nowrap === true || c.kind === "date" ? " whitespace-nowrap" : " [overflow-wrap:anywhere]")}>{j === 0 && pick && <Tick item={pick(r)} />}{c.cell(r)}</td>)}
+              {shown.map((c, j) => <td key={c.label} className={cell + (c.right ? " num whitespace-nowrap text-right" : "") + (c.nowrap === true || c.kind === "date" ? " whitespace-nowrap" : " [overflow-wrap:anywhere]")}>{j === 0 && pick && <Tick item={pick(r)} />}{c.cell(r)}{stacked(r, c)}</td>)}
             </tr>
           ))}
         </tbody>

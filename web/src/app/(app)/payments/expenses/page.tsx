@@ -35,15 +35,15 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const link = linker("/payments/expenses", sp);
   const cols: Col<ExpenseRow>[] = [
     { key: "invoice_date", kind: "date", label: "Date", cell: (r) => day(r.invoice_date) },
-    { key: "category", label: "Type", cell: (r) => <span className="font-semibold">{r.category}{r.app_id && <span className="ml-1.5"><Badge tone="info">added here</Badge></span>}</span> },
-    { key: "entity", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
+    { key: "category", label: "Type", under: "Paid to", cell: (r) => <span className="font-semibold">{r.category}{r.app_id && <span className="ml-1.5"><Badge tone="info">added here</Badge></span>}</span> },
+    { key: "entity", label: "Company", under: "Date", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
     { key: "vendor", label: "Paid to", cell: (r) => r.vendor, nowrap: false },
     { key: "invoice_no", label: "Invoice", info: "The invoice number as typed in the payment sheet.", cell: (r) => r.invoice_no },
     { key: "amount", kind: "number", label: "Amount", right: true, cell: (r) => <span className="font-medium">{rupees2(r.amount)}</span> },
-    { key: "tds", kind: "number", label: "TDS", right: true, cell: (r) => (r.tds && Number(r.tds) ? rupees2(r.tds) : "") },
+    { key: "tds", kind: "number", label: "TDS", under: "Amount", tag: "TDS", right: true, cell: (r) => (r.tds && Number(r.tds) ? rupees2(r.tds) : "") },
     { key: "checked_by", label: "Checked by", cell: (r) => r.checked_by },
-    { label: "Bill", info: "A link to the bill file (scan or PDF).", cell: (r) => <FileLink url={r.file_url} /> },
-    ...(edit || remove ? [{ label: "Actions", cell: (r: ExpenseRow) => (
+    { label: "Bill", group: "Bill", info: "A link to the bill file (scan or PDF).", cell: (r) => <FileLink url={r.file_url} /> },
+    ...(edit || remove ? [{ label: "Actions", under: "Bill", cell: (r: ExpenseRow) => (
       <span className="inline-flex items-center justify-end gap-1.5">
         {Number(r.paid ?? 0) >= Number(r.amount ?? 0) && Number(r.paid ?? 0) > 0 ? <Badge tone="ok">Paid</Badge> : edit && <MarkPaid key={`${r.due_key}|${r.paid}`} side="exp" dueKey={r.due_key} pending={Number(r.amount ?? 0) - Number(r.paid ?? 0)} label="Mark paid" who={r.vendor ?? "the supplier"} />}
         {remove && <ArchiveOne kind="expense" item={expenseItem(r)} />}

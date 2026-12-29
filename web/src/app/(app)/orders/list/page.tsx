@@ -36,9 +36,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const link = linker("/orders/list", sp);
   const cols: Col<OrderRow>[] = [
     { key: "order_no", label: "Order", nowrap: true, cell: (r) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Link href={orderHref(r.order_no, r.order_key)} className="font-semibold text-brand hover:underline">{r.order_no}</Link>{r.app_order_id && <Badge info="Typed into the app, not through the Google order form.">App</Badge>}</span> },
-    { key: "order_date", kind: "date", label: "Date", cell: (r) => day(r.order_date) },
+    { key: "order_date", kind: "date", label: "Date", under: "Order", cell: (r) => day(r.order_date) },
     { key: "client", label: "Customer", cell: (r) => <>{r.client}<span className="block text-[0.76rem] text-muted">{(r.company ?? "").replace("SAI", "Sai")}</span></>, nowrap: false },
-    { key: "salesperson", label: "Salesperson", cell: (r) => r.salesperson },
+    { key: "salesperson", label: "Salesperson", under: "Customer", tag: "Sales", cell: (r) => r.salesperson },
     { key: "po_no", label: "PO no.", info: "The customer's PO number, with the files of the order. To attach one, choose what it is and press Add.", cell: (r) => {
       const mine = files.filter((f) => f.order_key === r.order_key);
       const link = "font-medium text-brand hover:underline";
@@ -61,9 +61,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
         {r.status_by_hand && <span className="block text-[0.76rem] text-muted">set by hand</span>}
       </>
     ) },
-    { key: "etd", kind: "date", label: "Due", info: "The promised delivery date (ETD). Red means the order is still open and that date has passed.", cell: (r) => { const late = r.status === "Open" && r.etd && isoDay(r.etd) < today; return <span className={late ? "font-semibold text-bad" : ""}>{day(r.etd)}</span>; } },
+    { key: "etd", kind: "date", label: "Due", under: "Status", tag: "Due", info: "The promised delivery date (ETD). Red means the order is still open and that date has passed.", cell: (r) => { const late = r.status === "Open" && r.etd && isoDay(r.etd) < today; return <span className={late ? "font-semibold text-bad" : ""}>{day(r.etd)}</span>; } },
     { key: "material", label: "Material", cell: (r) => r.material },
-    { key: "grades", label: "Grades", cell: (r) => r.grades, nowrap: false },
+    { key: "grades", label: "Grades", under: "Material", cell: (r) => r.grades, nowrap: false },
     { key: "transporters", label: "Transporter", cell: (r) => <>{r.transporters}{add && <Link href={`${orderHref(r.order_no, r.order_key)}#dispatch`} className="block whitespace-nowrap text-[0.8rem] font-medium text-brand hover:underline">+ Dispatch</Link>}</> },
     ...(archive ? [{ label: "Actions", cell: (r: OrderRow) => <ArchiveOne kind="order" item={orderItem(r)} /> }] : []),
   ];

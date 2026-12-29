@@ -34,16 +34,16 @@ async function Body({ searchParams }: { searchParams: SP }) {
   const link = linker("/payments/receivables", sp);
   const cols: Col<ReceivableRow>[] = [
     { key: "party", label: "Customer", cell: (r) => <><span className="font-semibold">{r.party}</span>{r.app_id && <span className="ml-1.5"><Badge tone="info">added here</Badge></span>}{r.party && Number(r.overdue_days) > 0 && Number(r.pending) > 0 && <Link href={`/payments/reminders/prepare?${new URLSearchParams({ party: r.party, entity: r.entity })}`} className="ml-2 text-[0.78rem] font-medium text-brand hover:underline">Remind</Link>}</>, nowrap: false },
-    { key: "entity", label: "Company", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
+    { key: "entity", label: "Company", under: "Customer", info: "The business the entry belongs to: SPF is Sambhav Pipes & Fittings, Sai is Sai Steel & Engineering.", cell: (r) => (r.entity === "SAI" ? "Sai" : "SPF") },
     { key: "invoice_no", label: "Invoice", info: "The invoice number as typed in the payment sheet.", cell: (r) => r.invoice_no },
-    { key: "invoice_date", kind: "date", label: "Date", cell: (r) => day(r.invoice_date) },
+    { key: "invoice_date", kind: "date", label: "Date", under: "Invoice", cell: (r) => day(r.invoice_date) },
     { key: "due_date", kind: "date", label: "Due", info: "The payment date: the invoice date plus the credit days. Past it and unpaid means overdue.", cell: (r) => day(r.due_date) },
-    { key: "po_no", label: "PO no.", cell: (r) => r.po_no },
-    { key: "salesperson", label: "Salesperson", cell: (r) => r.salesperson },
+    { key: "po_no", label: "PO no.", under: "Customer", tag: "PO", cell: (r) => r.po_no },
+    { key: "salesperson", label: "Salesperson", under: "Customer", tag: "Sales", cell: (r) => r.salesperson },
     { key: "amount", kind: "number", label: "Invoice amount", right: true, cell: (r) => rupees2(r.amount) },
-    { key: "received", kind: "number", label: "Received", right: true, cell: (r) => (Number(r.received) ? rupees2(r.received) : "") },
+    { key: "received", kind: "number", label: "Received", under: "Invoice amount", tag: "Received", right: true, cell: (r) => (Number(r.received) ? rupees2(r.received) : "") },
     { key: "pending", kind: "number", label: "Owed", right: true, cell: (r) => <span className="font-semibold">{rupees2(r.pending)}</span> },
-    { key: "overdue_days", kind: "number", label: "Late", right: true, cell: (r) => (Number(r.overdue_days) > 0 && Number(r.pending) > 0 ? <span className={Number(r.overdue_days) > 90 ? "font-semibold text-bad" : Number(r.overdue_days) > 30 ? "text-warn" : ""}>{r.overdue_days} d</span> : "") },
+    { key: "overdue_days", kind: "number", label: "Late", under: "Due", tag: "Late", right: true, cell: (r) => (Number(r.overdue_days) > 0 && Number(r.pending) > 0 ? <span className={Number(r.overdue_days) > 90 ? "font-semibold text-bad" : Number(r.overdue_days) > 30 ? "text-warn" : ""}>{r.overdue_days} d</span> : "") },
     { key: "kind", label: "Note", info: "Blocked means the money is stuck and needs follow-up. Any other label is the sheet's own note, shown as written.", cell: (r) => (r.kind ? <Badge tone={r.kind === "Blocked" ? "error" : r.kind === "Market" ? "info" : "warning"}>{r.kind}</Badge> : null) },
     ...(edit || remove ? [{ label: "Actions", cell: (r: ReceivableRow) => (
       <span className="inline-flex items-center justify-end gap-1.5">
